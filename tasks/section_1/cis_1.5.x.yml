@@ -1,5 +1,24 @@
 ---
 
+- name: "1.5.x | AUDIT | Discover sysctl configuration files"
+  when: deb12cis_rule_1_5_1 or deb12cis_rule_1_5_2 or deb12cis_rule_1_5_3
+  tags: always
+  ansible.builtin.shell: |
+    set -o pipefail
+    {
+      l_systemdsysctl="$(readlink -e /usr/lib/systemd/systemd-sysctl || readlink -e /lib/systemd/systemd-sysctl || true)"
+      if [ -n "$l_systemdsysctl" ]; then
+        { "$l_systemdsysctl" --cat-config 2>/dev/null || true; } | { grep -Po '^#\s*\K/\S+\.conf\b' || true; } | while read -r l_file; do readlink -e "$l_file" || true; done
+      fi
+      l_ufwscf="$(awk -F= '/^\s*IPT_SYSCTL=/ {print $2}' /etc/default/ufw 2>/dev/null | tr -d '\042' || true)"
+      if [ -n "$l_ufwscf" ]; then readlink -e "$l_ufwscf" || true; fi
+    } | sort -u
+  args:
+    executable: "{{ deb12cis_shell_executable }}"
+  changed_when: false
+  check_mode: false
+  register: discovered_kernel_sysctl_conf_files
+
 - name: "1.5.1 | PATCH | Ensure address space layout randomization is enabled"
   when: deb12cis_rule_1_5_1
   tags:
@@ -11,13 +30,25 @@
     - rule_1.5.1
     - NIST800-53R5_CM-6
   block:
-    - name: "1.5.1 | PATCH | Ensure address space layout randomization is enabled"
+    - name: "1.5.1 | PATCH | Ensure address space layout randomization is enabled | Set Fact"
       ansible.builtin.set_fact:
         deb12cis_sysctl_update: true
 
-    - name: "1.5.1 | PATCH | Ensure address space layout randomization is enabled"
-      ansible.builtin.debug:
-        msg: "Control being set via Handler 'update sysctl' which writes to /etc/sysctl.d/60-kernel_sysctl.conf"
+    - name: "1.5.1 | PATCH | Ensure address space layout randomization is enabled | Comment out conflicting entries"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        regexp: '^([ \t]*-?kernel[./]randomize_va_space[ \t]*=[ \t]*(?![ \t]|2\b).*)$'
+        replace: '# \1'
+      loop: "{{ discovered_kernel_sysctl_conf_files.stdout_lines | reject('match', '^/(usr/(local/)?)?lib/') | list | difference(['/etc/sysctl.d/60-kernel_sysctl.conf']) }}"
+
+    - name: "1.5.1 | PATCH | Ensure address space layout randomization is enabled | Set running and persistent value"
+      ansible.posix.sysctl:
+        name: kernel.randomize_va_space
+        value: '2'
+        sysctl_file: /etc/sysctl.d/60-kernel_sysctl.conf
+        state: present
+        sysctl_set: true
+        reload: false
 
 - name: "1.5.2 | PATCH | Ensure ptrace_scope is restricted"
   when: deb12cis_rule_1_5_2
@@ -30,13 +61,31 @@
     - rule_1.5.2
     - NIST800-53R5_CM-6
   block:
-    - name: "1.5.2 | PATCH | Ensure ptrace_scope is restricted"
+    - name: "1.5.2 | PATCH | Ensure ptrace_scope is restricted | Set Fact"
       ansible.builtin.set_fact:
         deb12cis_sysctl_update: true
 
-    - name: "1.5.2 | PATCH | Ensure ptrace_scope is restricted"
-      ansible.builtin.debug:
-        msg: "Control being set via Handler 'update sysctl' which writes to /etc/sysctl.d/60-kernel_sysctl.conf"
+    - name: "1.5.2 | PATCH | Ensure ptrace_scope is restricted | Comment out conflicting entries"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        regexp: '^([ \t]*-?kernel[./]yama[./]ptrace_scope[ \t]*=[ \t]*(?![ \t]|[123]\b).*)$'
+        replace: '# \1'
+      loop: "{{ discovered_kernel_sysctl_conf_files.stdout_lines | reject('match', '^/(usr/(local/)?)?lib/') | list | difference(['/etc/sysctl.d/60-kernel_sysctl.conf']) }}"
+
+    - name: "1.5.2 | AUDIT | Ensure ptrace_scope is restricted | Discover running value"
+      ansible.builtin.command: sysctl -n kernel.yama.ptrace_scope
+      changed_when: false
+      check_mode: false
+      register: discovered_yama_ptrace_scope
+
+    - name: "1.5.2 | PATCH | Ensure ptrace_scope is restricted | Set persistent value and running value when not 1, 2 or 3"
+      ansible.posix.sysctl:
+        name: kernel.yama.ptrace_scope
+        value: '1'
+        sysctl_file: /etc/sysctl.d/60-kernel_sysctl.conf
+        state: present
+        sysctl_set: "{{ discovered_yama_ptrace_scope.stdout not in ['1', '2', '3'] }}"
+        reload: false
 
 - name: "1.5.3 | PATCH | Ensure core dumps are restricted"
   when: deb12cis_rule_1_5_3
@@ -49,15 +98,21 @@
     - coredump
     - NIST800-53R5_CM-6
   block:
-    - name: "1.5.3 | PATCH | Ensure core dumps are restricted | kernel sysctl"
+    - name: "1.5.3 | PATCH | Ensure core dumps are restricted | Comment out conflicting entries"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        regexp: '^([ \t]*-?fs[./]suid_dumpable[ \t]*=[ \t]*(?![ \t]|0\b).*)$'
+        replace: '# \1'
+      loop: "{{ discovered_kernel_sysctl_conf_files.stdout_lines | reject('match', '^/(usr/(local/)?)?lib/') | list | difference([deb12cis_sysctl_kernel_conf]) }}"
+
+    - name: "1.5.3 | PATCH | Ensure core dumps are restricted | Set running and persistent value"
       ansible.posix.sysctl:
         name: fs.suid_dumpable
         value: '0'
-        state: present
         sysctl_file: "{{ deb12cis_sysctl_kernel_conf }}"
-        reload: true
+        state: present
         sysctl_set: true
-        ignoreerrors: true
+        reload: false
 
     - name: "1.5.3 | PATCH | Ensure core dumps are restricted | security limits"
       ansible.builtin.lineinfile:
@@ -68,16 +123,6 @@
         owner: root
         group: root
         mode: 'u-x,go-wx'
-
-    - name: "1.5.3 | PATCH | Ensure core dumps are restricted | sysctl.conf"
-      ansible.builtin.lineinfile:
-        path: /etc/sysctl.conf
-        regexp: '^fs.suid_dumpable'
-        line: fs.suid_dumpable=0
-        owner: root
-        group: root
-        mode: 'u-x,go-wx'
-      notify: Reload sysctl
 
     - name: "1.5.3 | PATCH | Ensure core dumps are restricted | coredump.conf"
       ansible.builtin.lineinfile:

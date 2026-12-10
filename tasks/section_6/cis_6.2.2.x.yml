@@ -85,6 +85,7 @@
     - level2-workstation
     - patch
     - auditd
+    - rule_6.2.2.4
     - NIST800-53R5_AU-2
     - NIST800-53R5_AU-8
     - NIST800-53R5_AU-12

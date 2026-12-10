@@ -50,7 +50,7 @@
       ansible.builtin.package:
         name:
           - avahi-autoipd
-          - avahi
+          - avahi-daemon
         state: absent
 
     - name: "2.1.2 | PATCH | Ensure avahi daemon services are not in use | Mask service"
@@ -60,8 +60,8 @@
       notify: Systemd_daemon_reload
       ansible.builtin.systemd:
         name: "{{ item }}"
-        enabled: false
-        state: stopped
+        enabled: "{{ ('avahi-daemon' in ansible_facts['packages']) | ternary(false, omit) }}"
+        state: "{{ ('avahi-daemon' in ansible_facts['packages']) | ternary('stopped', omit) }}"
         masked: true
       loop:
         - avahi-daemon.socket
@@ -93,12 +93,12 @@
       notify: Systemd_daemon_reload
       ansible.builtin.systemd:
         name: "{{ item }}"
-        enabled: false
-        state: stopped
+        enabled: "{{ ('isc-dhcp-server' in ansible_facts['packages']) | ternary(false, omit) }}"
+        state: "{{ ('isc-dhcp-server' in ansible_facts['packages']) | ternary('stopped', omit) }}"
         masked: true
       loop:
         - isc-dhcp-server.service
-        - isc-dhcp6-server.service
+        - isc-dhcp-server6.service
 
 - name: "2.1.4 | PATCH | Ensure dns server services are not in use"
   when: deb12cis_rule_2_1_4
@@ -125,9 +125,9 @@
         - deb12cis_dns_mask
       notify: Systemd_daemon_reload
       ansible.builtin.systemd:
-        name: nbind9.service
-        enabled: false
-        state: stopped
+        name: named.service
+        enabled: "{{ ('bind9' in ansible_facts['packages']) | ternary(false, omit) }}"
+        state: "{{ ('bind9' in ansible_facts['packages']) | ternary('stopped', omit) }}"
         masked: true
 
 - name: "2.1.5 | PATCH | Ensure dnsmasq services are not in use"
@@ -189,8 +189,8 @@
       notify: Systemd_daemon_reload
       ansible.builtin.systemd:
         name: vsftpd.service
-        enabled: false
-        state: stopped
+        enabled: "{{ ('vsftpd' in ansible_facts['packages']) | ternary(false, omit) }}"
+        state: "{{ ('vsftpd' in ansible_facts['packages']) | ternary('stopped', omit) }}"
         masked: true
 
 - name: "2.1.7 | PATCH | Ensure ldap server services are not in use"
@@ -220,8 +220,8 @@
       notify: Systemd_daemon_reload
       ansible.builtin.systemd:
         name: slapd.service
-        enabled: false
-        state: stopped
+        enabled: "{{ ('slapd' in ansible_facts['packages']) | ternary(false, omit) }}"
+        state: "{{ ('slapd' in ansible_facts['packages']) | ternary('stopped', omit) }}"
         masked: true
 
 - name: "2.1.8 | PATCH | Ensure message access server services are not in use"
@@ -254,8 +254,8 @@
       notify: Systemd_daemon_reload
       ansible.builtin.systemd:
         name: "{{ item }}"
-        enabled: false
-        state: stopped
+        enabled: "{{ ('dovecot-core' in ansible_facts['packages']) | ternary(false, omit) }}"
+        state: "{{ ('dovecot-core' in ansible_facts['packages']) | ternary('stopped', omit) }}"
         masked: true
       loop:
         - "dovecot.socket"
@@ -289,8 +289,8 @@
       notify: Systemd_daemon_reload
       ansible.builtin.systemd:
         name: nfs-server.service
-        enabled: false
-        state: stopped
+        enabled: "{{ ('nfs-kernel-server' in ansible_facts['packages']) | ternary(false, omit) }}"
+        state: "{{ ('nfs-kernel-server' in ansible_facts['packages']) | ternary('stopped', omit) }}"
         masked: true
 
 - name: "2.1.10 | PATCH | Ensure nis server services are not in use"
@@ -319,14 +319,15 @@
         - deb12cis_nis_mask
       ansible.builtin.systemd:
         name: ypserv.service
-        enabled: false
-        state: stopped
+        enabled: "{{ ('ypserv' in ansible_facts['packages']) | ternary(false, omit) }}"
+        state: "{{ ('ypserv' in ansible_facts['packages']) | ternary('stopped', omit) }}"
         masked: true
 
 - name: "2.1.11 | PATCH | Ensure print server services are not in use"
   when: deb12cis_rule_2_1_11
   tags:
     - level1-server
+    - level2-workstation
     - automated
     - patch
     - cups
@@ -348,8 +349,8 @@
       notify: Systemd_daemon_reload
       ansible.builtin.systemd:
         name: "{{ item }}"
-        enabled: false
-        state: stopped
+        enabled: "{{ ('cups-daemon' in ansible_facts['packages']) | ternary(false, omit) }}"
+        state: "{{ ('cups-daemon' in ansible_facts['packages']) | ternary('stopped', omit) }}"
         masked: true
       loop:
         - "cups.socket"
@@ -382,8 +383,8 @@
       notify: Systemd_daemon_reload
       ansible.builtin.systemd:
         name: "{{ item }}"
-        enabled: false
-        state: stopped
+        enabled: "{{ ('rpcbind' in ansible_facts['packages']) | ternary(false, omit) }}"
+        state: "{{ ('rpcbind' in ansible_facts['packages']) | ternary('stopped', omit) }}"
         masked: true
       loop:
         - rpcbind.service
@@ -416,8 +417,8 @@
       notify: Systemd_daemon_reload
       ansible.builtin.systemd:
         name: rsync.service
-        enabled: false
-        state: stopped
+        enabled: "{{ ('rsync' in ansible_facts['packages']) | ternary(false, omit) }}"
+        state: "{{ ('rsync' in ansible_facts['packages']) | ternary('stopped', omit) }}"
         masked: true
 
 - name: "2.1.14 | PATCH | Ensure samba file server services are not in use"
@@ -428,7 +429,6 @@
     - level1-server
     - level1-workstation
     - automated
-    - automation
     - patch
     - samba
     - NIST800-53R5_CM-7
@@ -459,7 +459,6 @@
     - level1-server
     - level1-workstation
     - automated
-    - automation
     - patch
     - snmp
     - NIST800-53R5_CM-7
@@ -480,8 +479,8 @@
       notify: Systemd_daemon_reload
       ansible.builtin.systemd:
         name: snmpd.service
-        enabled: false
-        state: stopped
+        enabled: "{{ ('snmpd' in ansible_facts['packages']) | ternary(false, omit) }}"
+        state: "{{ ('snmpd' in ansible_facts['packages']) | ternary('stopped', omit) }}"
         masked: true
 
 - name: "2.1.16 | PATCH | Ensure tftp server services are not in use"
@@ -510,8 +509,8 @@
       notify: Systemd_daemon_reload
       ansible.builtin.systemd:
         name: tftpd-hpa.service
-        enabled: false
-        state: stopped
+        enabled: "{{ ('tftpd-hpa' in ansible_facts['packages']) | ternary(false, omit) }}"
+        state: "{{ ('tftpd-hpa' in ansible_facts['packages']) | ternary('stopped', omit) }}"
         masked: true
 
 - name: "2.1.17 | PATCH | Ensure web proxy server services are not in use"
@@ -520,7 +519,6 @@
     - level1-server
     - level1-workstation
     - automated
-    - automation
     - patch
     - squid
     - NIST800-53R5_CM-6
@@ -542,8 +540,8 @@
       notify: Systemd_daemon_reload
       ansible.builtin.systemd:
         name: squid.service
-        enabled: false
-        state: stopped
+        enabled: "{{ ('squid' in ansible_facts['packages']) | ternary(false, omit) }}"
+        state: "{{ ('squid' in ansible_facts['packages']) | ternary('stopped', omit) }}"
         masked: true
 
 - name: "2.1.18 | PATCH | Ensure web server services are not in use"
@@ -572,7 +570,9 @@
         - not deb12cis_nginx_server
         - not deb12cis_nginx_mask
       ansible.builtin.package:
-        name: nginx
+        name:
+          - nginx
+          - nginx-plus
         state: absent
 
     - name: "2.1.18 | PATCH | Ensure web server services are not in use | Mask apache2 service"
@@ -582,8 +582,8 @@
       notify: Systemd_daemon_reload
       ansible.builtin.systemd:
         name: apache2.service
-        enabled: false
-        state: stopped
+        enabled: "{{ ('apache2' in ansible_facts['packages']) | ternary(false, omit) }}"
+        state: "{{ ('apache2' in ansible_facts['packages']) | ternary('stopped', omit) }}"
         masked: true
 
     - name: "2.1.18 | PATCH | Ensure web server services are not in use | Mask nginx service"
@@ -592,9 +592,9 @@
         - deb12cis_nginx_mask
       notify: Systemd_daemon_reload
       ansible.builtin.systemd:
-        name: ngnix.service
-        enabled: false
-        state: stopped
+        name: nginx.service
+        enabled: "{{ ('nginx' in ansible_facts['packages'] or 'nginx-common' in ansible_facts['packages'] or 'nginx-plus' in ansible_facts['packages']) | ternary(false, omit) }}"
+        state: "{{ ('nginx' in ansible_facts['packages'] or 'nginx-common' in ansible_facts['packages'] or 'nginx-plus' in ansible_facts['packages']) | ternary('stopped', omit) }}"
         masked: true
 
 - name: "2.1.19 | PATCH | Ensure xinetd services are not in use"
@@ -623,17 +623,17 @@
       notify: Systemd_daemon_reload
       ansible.builtin.systemd:
         name: xinetd.service
-        enabled: false
-        state: stopped
+        enabled: "{{ ('xinetd' in ansible_facts['packages']) | ternary(false, omit) }}"
+        state: "{{ ('xinetd' in ansible_facts['packages']) | ternary('stopped', omit) }}"
         masked: true
 
 - name: "2.1.20 | PATCH | Ensure X window server services are not in use"
   when:
     - not deb12cis_xwindow_server
+    - not deb12cis_desktop_required
     - deb12cis_rule_2_1_20
   tags:
-    - level1-server
-    - level1-workstation
+    - level2-server
     - automated
     - patch
     - xwindow

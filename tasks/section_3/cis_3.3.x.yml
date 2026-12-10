@@ -1,5 +1,24 @@
 ---
 
+- name: "3.3.x | AUDIT | Discover sysctl configuration files"
+  when: deb12cis_rule_3_3_1 or deb12cis_rule_3_3_2 or deb12cis_rule_3_3_3 or deb12cis_rule_3_3_4 or deb12cis_rule_3_3_5 or deb12cis_rule_3_3_6 or deb12cis_rule_3_3_7 or deb12cis_rule_3_3_8 or deb12cis_rule_3_3_9 or deb12cis_rule_3_3_10 or deb12cis_rule_3_3_11
+  tags: always
+  ansible.builtin.shell: |
+    set -o pipefail
+    {
+      l_systemdsysctl="$(readlink -e /usr/lib/systemd/systemd-sysctl || readlink -e /lib/systemd/systemd-sysctl || true)"
+      if [ -n "$l_systemdsysctl" ]; then
+        { "$l_systemdsysctl" --cat-config 2>/dev/null || true; } | { grep -Po '^#\s*\K/\S+\.conf\b' || true; } | while read -r l_file; do readlink -e "$l_file" || true; done
+      fi
+      l_ufwscf="$(awk -F= '/^\s*IPT_SYSCTL=/ {print $2}' /etc/default/ufw 2>/dev/null | tr -d '\042' || true)"
+      if [ -n "$l_ufwscf" ]; then readlink -e "$l_ufwscf" || true; fi
+    } | sort -u
+  args:
+    executable: "{{ deb12cis_shell_executable }}"
+  changed_when: false
+  check_mode: false
+  register: discovered_net_sysctl_conf_files
+
 - name: "3.3.1 | PATCH | Ensure ip forwarding is disabled"
   when:
     - not deb12cis_is_router
@@ -17,25 +36,57 @@
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   block:
-    - name: "3.3.1 | PATCH | Ensure ip forwarding is disabled | Disable IPv4 forwarding | Set Fact"
+    - name: "3.3.1 | PATCH | Ensure ip forwarding is disabled | IPv4 | Set Fact"
       ansible.builtin.set_fact:
         deb12cis_sysctl_update: true
         deb12cis_flush_ipv4_route: true
 
-    - name: "3.3.1 | PATCH | Ensure ip forwarding is disabled | Disable IPv4 forwarding"
-      ansible.builtin.debug:
-        msg: "Control being set via Handler 'update sysctl' which writes to /etc/sysctl.d/60-netipv4_sysctl.conf"
+    - name: "3.3.1 | PATCH | Ensure ip forwarding is disabled | IPv4 | Comment out conflicting entries"
+      ansible.builtin.replace:
+        path: "{{ item[1] }}"
+        regexp: '^([ \t]*-?{{ item[0] | replace(".", "[./]") }}[ \t]*=[ \t]*(?![ \t]|0\b).*)$'
+        replace: '# \1'
+      loop: "{{ ['net.ipv4.ip_forward'] | product(discovered_net_sysctl_conf_files.stdout_lines | reject('match', '^/(usr/(local/)?)?lib/') | list | difference(['/etc/sysctl.d/60-netipv4_sysctl.conf'])) | list }}"
+
+    - name: "3.3.1 | PATCH | Ensure ip forwarding is disabled | IPv4 | Set running and persistent value"
+      ansible.posix.sysctl:
+        name: "{{ item }}"
+        value: '0'
+        sysctl_file: /etc/sysctl.d/60-netipv4_sysctl.conf
+        state: present
+        sysctl_set: true
+        reload: false
+      notify: Sysctl flush ipv4 route table
+      loop:
+        - net.ipv4.ip_forward
 
     - name: "3.3.1 | PATCH | Ensure ip forwarding is disabled | IPv6"
-      when: deb12cis_ipv6_required
+      when:
+        - deb12cis_ipv6_required
+        - prelim_ipv6_kernel.stat.exists
       block:
-        - name: "3.3.1 | PATCH | Ensure ip forwarding is disabled | Disable IPv6 forwarding | Set Fact"
+        - name: "3.3.1 | PATCH | Ensure ip forwarding is disabled | IPv6 | Set Fact"
           ansible.builtin.set_fact:
             deb12cis_flush_ipv6_route: true
 
-        - name: "3.3.1 | PATCH | Ensure ip forwarding is disabled | Disable IPv6 forwarding"
-          ansible.builtin.debug:
-            msg: "Control being set via Handler 'update sysctl' which writes to /etc/sysctl.d/60-netipv6_sysctl.conf"
+        - name: "3.3.1 | PATCH | Ensure ip forwarding is disabled | IPv6 | Comment out conflicting entries"
+          ansible.builtin.replace:
+            path: "{{ item[1] }}"
+            regexp: '^([ \t]*-?{{ item[0] | replace(".", "[./]") }}[ \t]*=[ \t]*(?![ \t]|0\b).*)$'
+            replace: '# \1'
+          loop: "{{ ['net.ipv6.conf.all.forwarding'] | product(discovered_net_sysctl_conf_files.stdout_lines | reject('match', '^/(usr/(local/)?)?lib/') | list | difference(['/etc/sysctl.d/60-netipv6_sysctl.conf'])) | list }}"
+
+        - name: "3.3.1 | PATCH | Ensure ip forwarding is disabled | IPv6 | Set running and persistent value"
+          ansible.posix.sysctl:
+            name: "{{ item }}"
+            value: '0'
+            sysctl_file: /etc/sysctl.d/60-netipv6_sysctl.conf
+            state: present
+            sysctl_set: true
+            reload: false
+          notify: Sysctl flush ipv6 route table
+          loop:
+            - net.ipv6.conf.all.forwarding
 
 - name: "3.3.2 | PATCH | Ensure packet redirect sending is disabled"
   when:
@@ -54,13 +105,30 @@
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   block:
-    - name: "3.3.2 | PATCH | Ensure packet redirect sending is disabled | Set Fact"
+    - name: "3.3.2 | PATCH | Ensure packet redirect sending is disabled | IPv4 | Set Fact"
       ansible.builtin.set_fact:
         deb12cis_sysctl_update: true
         deb12cis_flush_ipv4_route: true
-    - name: "3.3.2 | PATCH | Ensure packet redirect sending is disabled"
-      ansible.builtin.debug:
-        msg: "Control being set via Handler 'update sysctl' which writes to /etc/sysctl.d/60-netipv4_sysctl.conf"
+
+    - name: "3.3.2 | PATCH | Ensure packet redirect sending is disabled | IPv4 | Comment out conflicting entries"
+      ansible.builtin.replace:
+        path: "{{ item[1] }}"
+        regexp: '^([ \t]*-?{{ item[0] | replace(".", "[./]") }}[ \t]*=[ \t]*(?![ \t]|0\b).*)$'
+        replace: '# \1'
+      loop: "{{ ['net.ipv4.conf.all.send_redirects', 'net.ipv4.conf.default.send_redirects'] | product(discovered_net_sysctl_conf_files.stdout_lines | reject('match', '^/(usr/(local/)?)?lib/') | list | difference(['/etc/sysctl.d/60-netipv4_sysctl.conf'])) | list }}"
+
+    - name: "3.3.2 | PATCH | Ensure packet redirect sending is disabled | IPv4 | Set running and persistent value"
+      ansible.posix.sysctl:
+        name: "{{ item }}"
+        value: '0'
+        sysctl_file: /etc/sysctl.d/60-netipv4_sysctl.conf
+        state: present
+        sysctl_set: true
+        reload: false
+      notify: Sysctl flush ipv4 route table
+      loop:
+        - net.ipv4.conf.all.send_redirects
+        - net.ipv4.conf.default.send_redirects
 
 - name: "3.3.3 | PATCH | Ensure bogus icmp responses are ignored"
   when: deb12cis_rule_3_3_3
@@ -77,14 +145,29 @@
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   block:
-    - name: "3.3.3 | PATCH | Ensure bogus icmp responses are ignored | Set Fact"
+    - name: "3.3.3 | PATCH | Ensure bogus icmp responses are ignored | IPv4 | Set Fact"
       ansible.builtin.set_fact:
         deb12cis_sysctl_update: true
         deb12cis_flush_ipv4_route: true
 
-    - name: "3.3.3 | PATCH | Ensure bogus icmp responses are ignored"
-      ansible.builtin.debug:
-        msg: "Control being set via Handler 'update sysctl' which writes to /etc/sysctl.d/60-netipv4_sysctl.conf"
+    - name: "3.3.3 | PATCH | Ensure bogus icmp responses are ignored | IPv4 | Comment out conflicting entries"
+      ansible.builtin.replace:
+        path: "{{ item[1] }}"
+        regexp: '^([ \t]*-?{{ item[0] | replace(".", "[./]") }}[ \t]*=[ \t]*(?![ \t]|1\b).*)$'
+        replace: '# \1'
+      loop: "{{ ['net.ipv4.icmp_ignore_bogus_error_responses'] | product(discovered_net_sysctl_conf_files.stdout_lines | reject('match', '^/(usr/(local/)?)?lib/') | list | difference(['/etc/sysctl.d/60-netipv4_sysctl.conf'])) | list }}"
+
+    - name: "3.3.3 | PATCH | Ensure bogus icmp responses are ignored | IPv4 | Set running and persistent value"
+      ansible.posix.sysctl:
+        name: "{{ item }}"
+        value: '1'
+        sysctl_file: /etc/sysctl.d/60-netipv4_sysctl.conf
+        state: present
+        sysctl_set: true
+        reload: false
+      notify: Sysctl flush ipv4 route table
+      loop:
+        - net.ipv4.icmp_ignore_bogus_error_responses
 
 - name: "3.3.4 | PATCH | Ensure broadcast icmp requests are ignored"
   when: deb12cis_rule_3_3_4
@@ -101,14 +184,29 @@
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   block:
-    - name: "3.3.4 | PATCH | Ensure broadcast icmp requests are ignored | Set Fact"
+    - name: "3.3.4 | PATCH | Ensure broadcast icmp requests are ignored | IPv4 | Set Fact"
       ansible.builtin.set_fact:
         deb12cis_sysctl_update: true
         deb12cis_flush_ipv4_route: true
 
-    - name: "3.3.4 | PATCH | Ensure broadcast icmp requests are ignored"
-      ansible.builtin.debug:
-        msg: "Control being set via Handler 'update sysctl' which writes to /etc/sysctl.d/60-netipv4_sysctl.conf"
+    - name: "3.3.4 | PATCH | Ensure broadcast icmp requests are ignored | IPv4 | Comment out conflicting entries"
+      ansible.builtin.replace:
+        path: "{{ item[1] }}"
+        regexp: '^([ \t]*-?{{ item[0] | replace(".", "[./]") }}[ \t]*=[ \t]*(?![ \t]|1\b).*)$'
+        replace: '# \1'
+      loop: "{{ ['net.ipv4.icmp_echo_ignore_broadcasts'] | product(discovered_net_sysctl_conf_files.stdout_lines | reject('match', '^/(usr/(local/)?)?lib/') | list | difference(['/etc/sysctl.d/60-netipv4_sysctl.conf'])) | list }}"
+
+    - name: "3.3.4 | PATCH | Ensure broadcast icmp requests are ignored | IPv4 | Set running and persistent value"
+      ansible.posix.sysctl:
+        name: "{{ item }}"
+        value: '1'
+        sysctl_file: /etc/sysctl.d/60-netipv4_sysctl.conf
+        state: present
+        sysctl_set: true
+        reload: false
+      notify: Sysctl flush ipv4 route table
+      loop:
+        - net.ipv4.icmp_echo_ignore_broadcasts
 
 - name: "3.3.5 | PATCH | Ensure icmp redirects are not accepted"
   when: deb12cis_rule_3_3_5
@@ -125,25 +223,59 @@
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   block:
-    - name: "3.3.5 | PATCH | Ensure icmp redirects are not accepted | Set Fact"
+    - name: "3.3.5 | PATCH | Ensure icmp redirects are not accepted | IPv4 | Set Fact"
       ansible.builtin.set_fact:
         deb12cis_sysctl_update: true
         deb12cis_flush_ipv4_route: true
 
-    - name: "3.3.5 | PATCH | Ensure icmp redirects are not accepted"
-      ansible.builtin.debug:
-        msg: "Control being set via Handler 'update sysctl' which writes to /etc/sysctl.d/60-netipv4_sysctl.conf"
+    - name: "3.3.5 | PATCH | Ensure icmp redirects are not accepted | IPv4 | Comment out conflicting entries"
+      ansible.builtin.replace:
+        path: "{{ item[1] }}"
+        regexp: '^([ \t]*-?{{ item[0] | replace(".", "[./]") }}[ \t]*=[ \t]*(?![ \t]|0\b).*)$'
+        replace: '# \1'
+      loop: "{{ ['net.ipv4.conf.all.accept_redirects', 'net.ipv4.conf.default.accept_redirects'] | product(discovered_net_sysctl_conf_files.stdout_lines | reject('match', '^/(usr/(local/)?)?lib/') | list | difference(['/etc/sysctl.d/60-netipv4_sysctl.conf'])) | list }}"
+
+    - name: "3.3.5 | PATCH | Ensure icmp redirects are not accepted | IPv4 | Set running and persistent value"
+      ansible.posix.sysctl:
+        name: "{{ item }}"
+        value: '0'
+        sysctl_file: /etc/sysctl.d/60-netipv4_sysctl.conf
+        state: present
+        sysctl_set: true
+        reload: false
+      notify: Sysctl flush ipv4 route table
+      loop:
+        - net.ipv4.conf.all.accept_redirects
+        - net.ipv4.conf.default.accept_redirects
 
     - name: "3.3.5 | PATCH | Ensure icmp redirects are not accepted | IPv6"
-      when: deb12cis_ipv6_required
+      when:
+        - deb12cis_ipv6_required
+        - prelim_ipv6_kernel.stat.exists
       block:
         - name: "3.3.5 | PATCH | Ensure icmp redirects are not accepted | IPv6 | Set Fact"
           ansible.builtin.set_fact:
             deb12cis_flush_ipv6_route: true
 
-        - name: "3.3.5 | PATCH | Ensure icmp redirects are not accepted | IPv6"
-          ansible.builtin.debug:
-            msg: "Control being set via Handler 'update sysctl' which writes to /etc/sysctl.d/60-netipv6_sysctl.conf"
+        - name: "3.3.5 | PATCH | Ensure icmp redirects are not accepted | IPv6 | Comment out conflicting entries"
+          ansible.builtin.replace:
+            path: "{{ item[1] }}"
+            regexp: '^([ \t]*-?{{ item[0] | replace(".", "[./]") }}[ \t]*=[ \t]*(?![ \t]|0\b).*)$'
+            replace: '# \1'
+          loop: "{{ ['net.ipv6.conf.all.accept_redirects', 'net.ipv6.conf.default.accept_redirects'] | product(discovered_net_sysctl_conf_files.stdout_lines | reject('match', '^/(usr/(local/)?)?lib/') | list | difference(['/etc/sysctl.d/60-netipv6_sysctl.conf'])) | list }}"
+
+        - name: "3.3.5 | PATCH | Ensure icmp redirects are not accepted | IPv6 | Set running and persistent value"
+          ansible.posix.sysctl:
+            name: "{{ item }}"
+            value: '0'
+            sysctl_file: /etc/sysctl.d/60-netipv6_sysctl.conf
+            state: present
+            sysctl_set: true
+            reload: false
+          notify: Sysctl flush ipv6 route table
+          loop:
+            - net.ipv6.conf.all.accept_redirects
+            - net.ipv6.conf.default.accept_redirects
 
 - name: "3.3.6 | PATCH | Ensure secure icmp redirects are not accepted"
   when: deb12cis_rule_3_3_6
@@ -165,20 +297,25 @@
         deb12cis_sysctl_update: true
         deb12cis_flush_ipv4_route: true
 
-    - name: "3.3.6 | PATCH | Ensure secure icmp redirects are not accepted | IPv4"
-      ansible.builtin.debug:
-        msg: "Control being set via Handler 'update sysctl' which writes to /etc/sysctl.d/60-netipv4_sysctl.conf"
+    - name: "3.3.6 | PATCH | Ensure secure icmp redirects are not accepted | IPv4 | Comment out conflicting entries"
+      ansible.builtin.replace:
+        path: "{{ item[1] }}"
+        regexp: '^([ \t]*-?{{ item[0] | replace(".", "[./]") }}[ \t]*=[ \t]*(?![ \t]|0\b).*)$'
+        replace: '# \1'
+      loop: "{{ ['net.ipv4.conf.all.secure_redirects', 'net.ipv4.conf.default.secure_redirects'] | product(discovered_net_sysctl_conf_files.stdout_lines | reject('match', '^/(usr/(local/)?)?lib/') | list | difference(['/etc/sysctl.d/60-netipv4_sysctl.conf'])) | list }}"
 
-    - name: "3.3.6 | PATCH | Ensure secure icmp redirects are not accepted | IPv6"
-      when: deb12cis_ipv6_required
-      block:
-        - name: "3.3.6 | PATCH | Ensure secure icmp redirects are not accepted | IPv6 | Set Fact"
-          ansible.builtin.set_fact:
-            deb12cis_flush_ipv6_route: true
-
-        - name: "3.3.6 | PATCH | Ensure secure icmp redirects are not accepted | IPv6"
-          ansible.builtin.debug:
-            msg: "Control being set via Handler 'update sysctl' which writes to /etc/sysctl.d/60-netipv6_sysctl.conf"
+    - name: "3.3.6 | PATCH | Ensure secure icmp redirects are not accepted | IPv4 | Set running and persistent value"
+      ansible.posix.sysctl:
+        name: "{{ item }}"
+        value: '0'
+        sysctl_file: /etc/sysctl.d/60-netipv4_sysctl.conf
+        state: present
+        sysctl_set: true
+        reload: false
+      notify: Sysctl flush ipv4 route table
+      loop:
+        - net.ipv4.conf.all.secure_redirects
+        - net.ipv4.conf.default.secure_redirects
 
 - name: "3.3.7 | PATCH | Ensure reverse path filtering is enabled"
   when: deb12cis_rule_3_3_7
@@ -195,14 +332,30 @@
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   block:
-    - name: "3.3.7 | PATCH | Ensure reverse path filtering is enabled | Set Fact"
+    - name: "3.3.7 | PATCH | Ensure reverse path filtering is enabled | IPv4 | Set Fact"
       ansible.builtin.set_fact:
         deb12cis_sysctl_update: true
         deb12cis_flush_ipv4_route: true
 
-    - name: "3.3.7 | PATCH | Ensure reverse path filtering is enabled"
-      ansible.builtin.debug:
-        msg: "Control being set via Handler 'update sysctl' which writes to /etc/sysctl.d/60-netipv4_sysctl.conf"
+    - name: "3.3.7 | PATCH | Ensure reverse path filtering is enabled | IPv4 | Comment out conflicting entries"
+      ansible.builtin.replace:
+        path: "{{ item[1] }}"
+        regexp: '^([ \t]*-?{{ item[0] | replace(".", "[./]") }}[ \t]*=[ \t]*(?![ \t]|1\b).*)$'
+        replace: '# \1'
+      loop: "{{ ['net.ipv4.conf.all.rp_filter', 'net.ipv4.conf.default.rp_filter'] | product(discovered_net_sysctl_conf_files.stdout_lines | reject('match', '^/(usr/(local/)?)?lib/') | list | difference(['/etc/sysctl.d/60-netipv4_sysctl.conf'])) | list }}"
+
+    - name: "3.3.7 | PATCH | Ensure reverse path filtering is enabled | IPv4 | Set running and persistent value"
+      ansible.posix.sysctl:
+        name: "{{ item }}"
+        value: '1'
+        sysctl_file: /etc/sysctl.d/60-netipv4_sysctl.conf
+        state: present
+        sysctl_set: true
+        reload: false
+      notify: Sysctl flush ipv4 route table
+      loop:
+        - net.ipv4.conf.all.rp_filter
+        - net.ipv4.conf.default.rp_filter
 
 - name: "3.3.8 | PATCH | Ensure source routed packets are not accepted"
   when: deb12cis_rule_3_3_8
@@ -223,20 +376,55 @@
       ansible.builtin.set_fact:
         deb12cis_sysctl_update: true
         deb12cis_flush_ipv4_route: true
-    - name: "3.3.8 | PATCH | Ensure source routed packets are not accepted | IPv4"
-      ansible.builtin.debug:
-        msg: "Control being set via Handler 'update sysctl' which writes to /etc/sysctl.d/60-netipv4_sysctl.conf"
+
+    - name: "3.3.8 | PATCH | Ensure source routed packets are not accepted | IPv4 | Comment out conflicting entries"
+      ansible.builtin.replace:
+        path: "{{ item[1] }}"
+        regexp: '^([ \t]*-?{{ item[0] | replace(".", "[./]") }}[ \t]*=[ \t]*(?![ \t]|0\b).*)$'
+        replace: '# \1'
+      loop: "{{ ['net.ipv4.conf.all.accept_source_route', 'net.ipv4.conf.default.accept_source_route'] | product(discovered_net_sysctl_conf_files.stdout_lines | reject('match', '^/(usr/(local/)?)?lib/') | list | difference(['/etc/sysctl.d/60-netipv4_sysctl.conf'])) | list }}"
+
+    - name: "3.3.8 | PATCH | Ensure source routed packets are not accepted | IPv4 | Set running and persistent value"
+      ansible.posix.sysctl:
+        name: "{{ item }}"
+        value: '0'
+        sysctl_file: /etc/sysctl.d/60-netipv4_sysctl.conf
+        state: present
+        sysctl_set: true
+        reload: false
+      notify: Sysctl flush ipv4 route table
+      loop:
+        - net.ipv4.conf.all.accept_source_route
+        - net.ipv4.conf.default.accept_source_route
 
     - name: "3.3.8 | PATCH | Ensure source routed packets are not accepted | IPv6"
-      when: deb12cis_ipv6_required
+      when:
+        - deb12cis_ipv6_required
+        - prelim_ipv6_kernel.stat.exists
       block:
         - name: "3.3.8 | PATCH | Ensure source routed packets are not accepted | IPv6 | Set Fact"
           ansible.builtin.set_fact:
             deb12cis_flush_ipv6_route: true
 
-        - name: "3.3.8 | PATCH | Ensure source routed packets are not accepted | IPv6"
-          ansible.builtin.debug:
-            msg: "Control being set via Handler 'update sysctl' which writes to /etc/sysctl.d/60-netipv6_sysctl.conf"
+        - name: "3.3.8 | PATCH | Ensure source routed packets are not accepted | IPv6 | Comment out conflicting entries"
+          ansible.builtin.replace:
+            path: "{{ item[1] }}"
+            regexp: '^([ \t]*-?{{ item[0] | replace(".", "[./]") }}[ \t]*=[ \t]*(?![ \t]|0\b).*)$'
+            replace: '# \1'
+          loop: "{{ ['net.ipv6.conf.all.accept_source_route', 'net.ipv6.conf.default.accept_source_route'] | product(discovered_net_sysctl_conf_files.stdout_lines | reject('match', '^/(usr/(local/)?)?lib/') | list | difference(['/etc/sysctl.d/60-netipv6_sysctl.conf'])) | list }}"
+
+        - name: "3.3.8 | PATCH | Ensure source routed packets are not accepted | IPv6 | Set running and persistent value"
+          ansible.posix.sysctl:
+            name: "{{ item }}"
+            value: '0'
+            sysctl_file: /etc/sysctl.d/60-netipv6_sysctl.conf
+            state: present
+            sysctl_set: true
+            reload: false
+          notify: Sysctl flush ipv6 route table
+          loop:
+            - net.ipv6.conf.all.accept_source_route
+            - net.ipv6.conf.default.accept_source_route
 
 - name: "3.3.9 | PATCH | Ensure suspicious packets are logged"
   when: deb12cis_rule_3_3_9
@@ -249,14 +437,30 @@
     - rule_3.3.9
     - NIST800-53R5_AU-3
   block:
-    - name: "3.3.9 | PATCH | Ensure suspicious packets are logged | Set Fact"
+    - name: "3.3.9 | PATCH | Ensure suspicious packets are logged | IPv4 | Set Fact"
       ansible.builtin.set_fact:
         deb12cis_sysctl_update: true
         deb12cis_flush_ipv4_route: true
 
-    - name: "3.3.9 | PATCH | Ensure suspicious packets are logged"
-      ansible.builtin.debug:
-        msg: "Control being set via Handler 'update sysctl' which writes to /etc/sysctl.d/60-netipv4_sysctl.conf"
+    - name: "3.3.9 | PATCH | Ensure suspicious packets are logged | IPv4 | Comment out conflicting entries"
+      ansible.builtin.replace:
+        path: "{{ item[1] }}"
+        regexp: '^([ \t]*-?{{ item[0] | replace(".", "[./]") }}[ \t]*=[ \t]*(?![ \t]|1\b).*)$'
+        replace: '# \1'
+      loop: "{{ ['net.ipv4.conf.all.log_martians', 'net.ipv4.conf.default.log_martians'] | product(discovered_net_sysctl_conf_files.stdout_lines | reject('match', '^/(usr/(local/)?)?lib/') | list | difference(['/etc/sysctl.d/60-netipv4_sysctl.conf'])) | list }}"
+
+    - name: "3.3.9 | PATCH | Ensure suspicious packets are logged | IPv4 | Set running and persistent value"
+      ansible.posix.sysctl:
+        name: "{{ item }}"
+        value: '1'
+        sysctl_file: /etc/sysctl.d/60-netipv4_sysctl.conf
+        state: present
+        sysctl_set: true
+        reload: false
+      notify: Sysctl flush ipv4 route table
+      loop:
+        - net.ipv4.conf.all.log_martians
+        - net.ipv4.conf.default.log_martians
 
 - name: "3.3.10 | PATCH | Ensure tcp syn cookies is enabled"
   when: deb12cis_rule_3_3_10
@@ -273,22 +477,38 @@
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   block:
-    - name: "3.3.10 | PATCH | Ensure tcp syn cookies is enabled | Set Fact"
+    - name: "3.3.10 | PATCH | Ensure tcp syn cookies is enabled | IPv4 | Set Fact"
       ansible.builtin.set_fact:
         deb12cis_sysctl_update: true
         deb12cis_flush_ipv4_route: true
 
-    - name: "3.3.10 | PATCH | Ensure tcp syn cookies is enabled"
-      ansible.builtin.debug:
-        msg: "Control being set via Handler 'update sysctl' which writes to /etc/sysctl.d/60-netipv4_sysctl.conf"
+    - name: "3.3.10 | PATCH | Ensure tcp syn cookies is enabled | IPv4 | Comment out conflicting entries"
+      ansible.builtin.replace:
+        path: "{{ item[1] }}"
+        regexp: '^([ \t]*-?{{ item[0] | replace(".", "[./]") }}[ \t]*=[ \t]*(?![ \t]|1\b).*)$'
+        replace: '# \1'
+      loop: "{{ ['net.ipv4.tcp_syncookies'] | product(discovered_net_sysctl_conf_files.stdout_lines | reject('match', '^/(usr/(local/)?)?lib/') | list | difference(['/etc/sysctl.d/60-netipv4_sysctl.conf'])) | list }}"
+
+    - name: "3.3.10 | PATCH | Ensure tcp syn cookies is enabled | IPv4 | Set running and persistent value"
+      ansible.posix.sysctl:
+        name: "{{ item }}"
+        value: '1'
+        sysctl_file: /etc/sysctl.d/60-netipv4_sysctl.conf
+        state: present
+        sysctl_set: true
+        reload: false
+      notify: Sysctl flush ipv4 route table
+      loop:
+        - net.ipv4.tcp_syncookies
 
 - name: "3.3.11 | PATCH | Ensure ipv6 router advertisements are not accepted"
   when:
     - deb12cis_ipv6_required
+    - prelim_ipv6_kernel.stat.exists
     - deb12cis_rule_3_3_11
   tags:
-    - level2-server
-    - level2-workstation
+    - level1-server
+    - level1-workstation
     - automated
     - sysctl
     - patch
@@ -304,6 +524,22 @@
         deb12cis_sysctl_update: true
         deb12cis_flush_ipv6_route: true
 
-    - name: "3.3.11 | PATCH | Ensure ipv6 router advertisements are not accepted | IPv6"
-      ansible.builtin.debug:
-        msg: "Control being set via Handler 'update sysctl' which writes to /etc/sysctl.d/60-netipv6_sysctl"
+    - name: "3.3.11 | PATCH | Ensure ipv6 router advertisements are not accepted | IPv6 | Comment out conflicting entries"
+      ansible.builtin.replace:
+        path: "{{ item[1] }}"
+        regexp: '^([ \t]*-?{{ item[0] | replace(".", "[./]") }}[ \t]*=[ \t]*(?![ \t]|0\b).*)$'
+        replace: '# \1'
+      loop: "{{ ['net.ipv6.conf.all.accept_ra', 'net.ipv6.conf.default.accept_ra'] | product(discovered_net_sysctl_conf_files.stdout_lines | reject('match', '^/(usr/(local/)?)?lib/') | list | difference(['/etc/sysctl.d/60-netipv6_sysctl.conf'])) | list }}"
+
+    - name: "3.3.11 | PATCH | Ensure ipv6 router advertisements are not accepted | IPv6 | Set running and persistent value"
+      ansible.posix.sysctl:
+        name: "{{ item }}"
+        value: '0'
+        sysctl_file: /etc/sysctl.d/60-netipv6_sysctl.conf
+        state: present
+        sysctl_set: true
+        reload: false
+      notify: Sysctl flush ipv6 route table
+      loop:
+        - net.ipv6.conf.all.accept_ra
+        - net.ipv6.conf.default.accept_ra

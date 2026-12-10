@@ -17,23 +17,33 @@
     - rule_6.2.4.3
     - rule_6.2.4.4
     - NIST800-53R5_AU-3
-  ansible.builtin.shell: |
-    set -o pipefail
-    grep ^log_file /etc/audit/auditd.conf | awk '{ print $NF }'
-  args:
-    executable: "{{ deb12cis_shell_executable }}"
-  changed_when: false
-  check_mode: false
-  register: discovered_auditd_logfile
+  block:
+    - name: "6.2.4.x | AUDIT | Discover audit logfile | Check auditd.conf exists"
+      ansible.builtin.stat:
+        path: /etc/audit/auditd.conf
+      register: discovered_auditd_conf_stat
+
+    - name: "6.2.4.x | AUDIT | Discover audit logfile | Read log_file setting"
+      when: discovered_auditd_conf_stat.stat.exists
+      ansible.builtin.shell: |
+        set -o pipefail
+        l_file="$(awk -F= '/^[[:space:]]*log_file[[:space:]]*=/ { print $2 }' /etc/audit/auditd.conf | tail -n 1 | xargs)"
+        echo "${l_file:-/var/log/audit/audit.log}"
+      args:
+        executable: "{{ deb12cis_shell_executable }}"
+      changed_when: false
+      check_mode: false
+      register: discovered_auditd_logfile
 
 - name: |
     "6.2.4.1 | PATCH | Ensure audit log files mode is configured"
-    "6.2.4.2 | PATCH | Ensure only authorized users own audit log files"
-    "6.2.4.3 | PATCH | Ensure only authorized groups are assigned ownership of audit log files"
+    "6.2.4.2 | PATCH | Ensure audit log files owner is configured"
+    "6.2.4.3 | PATCH | Ensure audit log files group owner is configured"
   when:
     - deb12cis_rule_6_2_4_1 or
       deb12cis_rule_6_2_4_2 or
       deb12cis_rule_6_2_4_3
+    - discovered_auditd_conf_stat.stat.exists
   tags:
     - level2-server
     - level2-workstation
@@ -44,14 +54,46 @@
     - rule_6.2.4.2
     - rule_6.2.4.3
     - NIST800-53R5_AU-3
-  ansible.builtin.file:
-    path: "{{ discovered_auditd_logfile.stdout }}"
-    mode: 'u-x,g-wx,o-rwx'
-    owner: root
-    group: "{{ deb12cis_auditd_log_group }}"
+  block:
+    - name: "6.2.4.3 | PATCH | Ensure audit log files group owner is configured | Set log_group in auditd.conf"
+      when: deb12cis_rule_6_2_4_3
+      ansible.builtin.lineinfile:
+        path: /etc/audit/auditd.conf
+        regexp: '^\s*#?\s*log_group\s*='
+        line: "log_group = {{ deb12cis_auditd_log_group }}"
+      notify: Restart auditd
+
+    - name: |
+        "6.2.4.1 | AUDIT | Ensure audit log files mode is configured | Find audit log files out of policy"
+        "6.2.4.2 | AUDIT | Ensure audit log files owner is configured | Find audit log files out of policy"
+        "6.2.4.3 | AUDIT | Ensure audit log files group owner is configured | Find audit log files out of policy"
+      ansible.builtin.shell: |
+        set -o pipefail
+        find "{{ discovered_auditd_logfile.stdout | dirname }}" -not -path "{{ discovered_auditd_logfile.stdout | dirname }}/lost+found/*" -type f \( -perm /0137 -o ! -user root -o \( ! -group root -a ! -group adm \) \) -exec stat -c '%n|%U|%G' {} + 2>/dev/null
+      args:
+        executable: "{{ deb12cis_shell_executable }}"
+      changed_when: false
+      failed_when: discovered_auditd_logfiles.rc not in [ 0, 1 ]
+      check_mode: false
+      register: discovered_auditd_logfiles
+
+    - name: |
+        "6.2.4.1 | PATCH | Ensure audit log files mode is configured | Set mode"
+        "6.2.4.2 | PATCH | Ensure audit log files owner is configured | Set owner"
+        "6.2.4.3 | PATCH | Ensure audit log files group owner is configured | Set group"
+      ansible.builtin.file:
+        path: "{{ item.rsplit('|', 2)[0] }}"
+        mode: "{{ 'u-x,g-wx,o-rwx' if deb12cis_rule_6_2_4_1 else omit }}"
+        owner: "{{ 'root' if deb12cis_rule_6_2_4_2 and item.rsplit('|', 2)[1] != 'root' else omit }}"
+        group: "{{ deb12cis_auditd_log_group if deb12cis_rule_6_2_4_3 and item.rsplit('|', 2)[2] not in ['root', 'adm'] else omit }}"
+      failed_when: discovered_auditd_logfile_fix.state | default('failed') not in ['file', 'hard', 'link', 'absent']
+      register: discovered_auditd_logfile_fix
+      loop: "{{ discovered_auditd_logfiles.stdout_lines | select('search', '[|].*[|]') | list }}"
 
 - name: "6.2.4.4 | PATCH | Ensure the audit log file directory mode is configured"
-  when: deb12cis_rule_6_2_4_4
+  when:
+    - deb12cis_rule_6_2_4_4
+    - discovered_auditd_conf_stat.stat.exists
   tags:
     - level2-server
     - level2-workstation
@@ -140,7 +182,9 @@
     label: "{{ item.path }}"
 
 - name: "6.2.4.8 | PATCH | Ensure audit tools mode is configured"
-  when: deb12cis_rule_6_2_4_8
+  when:
+    - deb12cis_rule_6_2_4_8
+    - not ansible_check_mode or 'auditd' in ansible_facts['packages']
   tags:
     - level2-server
     - level2-workstation
@@ -155,7 +199,9 @@
   loop: "{{ audit_bins }}"
 
 - name: "6.2.4.9 | PATCH | Ensure audit tools owner is configured"
-  when: deb12cis_rule_6_2_4_9
+  when:
+    - deb12cis_rule_6_2_4_9
+    - not ansible_check_mode or 'auditd' in ansible_facts['packages']
   tags:
     - level2-server
     - level2-workstation
@@ -163,6 +209,7 @@
     - patch
     - auditd
     - rule_6.2.4.9
+    - NIST800-53R5_AU-3
   ansible.builtin.file:
     path: "{{ item }}"
     owner: root
@@ -170,7 +217,9 @@
   loop: "{{ audit_bins }}"
 
 - name: "6.2.4.10 | PATCH | Ensure audit tools group owner is configured"
-  when: deb12cis_rule_6_2_4_10
+  when:
+    - deb12cis_rule_6_2_4_10
+    - not ansible_check_mode or 'auditd' in ansible_facts['packages']
   tags:
     - level2-server
     - level2-workstation

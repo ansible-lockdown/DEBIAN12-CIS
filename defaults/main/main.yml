@@ -40,7 +40,7 @@ deb12cis_legacy_boot: false
 ## Benchmark name used by auditing control role
 # The audit variable found at the base
 ## metadata for Audit benchmark
-benchmark_version: '1.1.0'
+benchmark_version: 'v1.1.0'
 
 benchmark: DEBIAN12-CIS
 
@@ -475,10 +475,10 @@ deb12cis_rule_7_2_10: true
 
 ## Section 1 vars
 
-## Control 1.1.1.8
+## Control 1.1.1.9
 # We have found that some systems may have UAS kernel running and if it is
-# usb-storage will fail to be removed which is control 1.1.1.8. By default This
-# is set to false. By having this set to false control 1.1.1.8 will run but if UAS
+# usb-storage will fail to be removed which is control 1.1.1.9. By default This
+# is set to false. By having this set to false control 1.1.1.9 will run but if UAS
 # Is loaded you will receive a warning message instead of usb-storage being removed
 # and the playbook will have to be re-run with this switch set to true.
 # Default: false
@@ -548,7 +548,7 @@ deb12cis_sysctl_kernel_conf: /etc/sysctl.d/98_cis_kernel.conf
 # This variable  stores the content for the Warning Banner(relevant for issue, issue.net, motd).
 deb12cis_warning_banner: Authorized users only. All activity may be monitored and reported.
 # End Banner
-# This variable governs, whether dynamic motd is disabled (as required by control 1.7.1)
+# This variable governs, whether dynamic motd is disabled (as required by control 1.6.1)
 deb12cis_disable_dynamic_motd: true
 
 ## Control 1.7.x - Settings for GDM
@@ -610,8 +610,6 @@ deb12cis_rsync_server: false
 deb12cis_rsync_mask: false
 deb12cis_snmp_server: false
 deb12cis_snmp_mask: false
-deb12cis_telnet_server: false
-deb12cis_telnet_mask: false
 deb12cis_tftp_server: false
 deb12cis_tftp_mask: false
 deb12cis_squid_server: false
@@ -992,6 +990,8 @@ deb12cis_force_user_warnage: false
 # This variable specifies the number of days of inactivity before an account will be locked.
 # CIS requires a value of 45 days or less.
 deb12cis_inactivelock_lock_days: 45
+# Set to true to also apply the inactive lock to root when it has a password
+deb12cis_inactivelock_include_root: false
 
 ## Control 5.4.1.6 - Ensure all users last password change date is in the past
 # Allow ansible to expire password for account with a last changed date in the future. Setting it
@@ -1000,12 +1000,17 @@ deb12cis_futurepwchgdate_autofix: true
 
 # 5.4.2.6 root umask
 deb12cis_root_umask: '0027'  # 0027 or more restrictive
+## Control 5.4.2.7 - Ensure system accounts do not have a valid login shell
+# System accounts (UID below UID_MIN) on this list keep their shell,
+# e.g. applications that need a shell to function
+deb12cis_system_users_shell: []
 ## Control 5.4.4
 # deb12cis_passwd_hash_algo is the hashing algorithm used
 deb12cis_passwd_hash_algo: yescrypt  # pragma: allowlist secret
 
 ## Control 5.4.3 - Default user mask
-# The following variable specifies the "umask" to set in the `/etc/bash.bashrc` and `/etc/profile`.
+# The default "umask". Set as UMASK in `/etc/login.defs` when no active UMASK line exists, and used to
+# tighten weaker umask values in `/etc/login.defs`, `/etc/profile`, `/etc/bash.bashrc` and `/etc/profile.d/*.sh`.
 # The value needs to be `027` or more restrictive to comply with CIS standards
 deb12cis_bash_umask: '027'
 
@@ -1129,37 +1134,37 @@ deb12cis_system_is_log_server: false
 # in /etc/rsyslog.conf file, namely mail, news and misc(warn, messages)
 deb12cis_rsyslog_ansiblemanaged: true
 
-## Control 6.2.3.6 - Ensure rsyslog is configured to send logs to a remote log host
+## Control 6.1.3.6 - Ensure rsyslog is configured to send logs to a remote log host
 # This variable governs if 'rsyslog' service should be automatically configured to forward messages to a
 # remote log server. If set to 'false', the configuration of the 'omfwd' plugin, used to provide forwarding
 # over UDP or TCP, will not be performed.
 deb12cis_remote_log_server: false
-## Control 6.2.3.6 - Ensure rsyslog is configured to send logs to a remote log host
+## Control 6.1.3.6 - Ensure rsyslog is configured to send logs to a remote log host
 # This variable configures the value of the 'target' parameter to be configured when enabling
 # forwarding syslog messages to a remote log server, thus configuring the actual FQDN/IP address of the
 # destination server. For this value to be reflected in the configuration, the variable which enables the
 # automatic configuration of rsyslog forwarding must be enabled('deb12cis_remote_log_server: true').
 deb12cis_remote_log_host: logagg.example.com
-## Control 6.2.3.6 - Ensure rsyslog is configured to send logs to a remote log host
+## Control 6.1.3.6 - Ensure rsyslog is configured to send logs to a remote log host
 # This variable configures the value of the 'port' parameter to be configured when enabling
 # forwarding syslog messages to a remote log server. The default value for this destination port is 514.
 # For this value to be reflected in the configuration, the variable which enables the
 # automatic configuration of rsyslog forwarding must be enabled('deb12cis_remote_log_server: true').
 deb12cis_remote_log_port: 514
-## Control 6.2.3.6 - Ensure rsyslog is configured to send logs to a remote log host
+## Control 6.1.3.6 - Ensure rsyslog is configured to send logs to a remote log host
 # This variable configures the value("TCP"/"UDP") of the 'protocol' parameter to be configured when enabling
 # forwarding syslog messages to a remote log server. The default value for the 'omfwd' plug-in is UDP.
 # For this value to be reflected in the configuration, the variable which enables the
 # automatic configuration of rsyslog forwarding must be enabled('deb12cis_remote_log_server: true').
 deb12cis_remote_log_protocol: tcp
-## Control 6.2.3.6 - Ensure rsyslog is configured to send logs to a remote log host
+## Control 6.1.3.6 - Ensure rsyslog is configured to send logs to a remote log host
 # This variable governs how often an action is retried(value is passed to 'action.resumeRetryCount' parameter) before
 # it is considered to have failed(that roughly translates to discarded messages). The default value is 0, but
 # when set to "-1"(eternal), this setting would prevent rsyslog from dropping messages when retrying to connect
 # if server is not responding. For this value to be reflected in the configuration, the variable which enables the
 # automatic configuration of rsyslog forwarding must be enabled('deb12cis_remote_log_server: true').
 deb12cis_remote_log_retrycount: 100
-## Control 6.2.3.6 - Ensure rsyslog is configured to send logs to a remote log host
+## Control 6.1.3.6 - Ensure rsyslog is configured to send logs to a remote log host
 # This variable configures the maximum number of messages that can be hold(value is passed to 'queue.size' parameter).
 # For this value to be reflected in the configuration, the variable which enables the automatic configuration
 # of rsyslog forwarding must be enabled('deb12cis_remote_log_server: true').
@@ -1224,7 +1229,7 @@ deb12cis_journal_trustedcertificatefile: "/etc/ssl/ca/trusted.pem"
 deb12cis_journald_systemmaxuse: 10M
 ## Control 6.2.1.3 - Ensure journald log rotation is configured per site policy
 # Current variable configures the amount of disk space to keep free for other uses.
-deb12cis_journald_systemkeepfree: 100G
+deb12cis_journald_systemkeepfree: 500M
 ## Control 6.2.1.3 - Ensure journald log rotation is configured per site policy
 # This variable configures how much disk space the journal may use up at most.
 # Similar with 'deb12cis_journald_systemmaxuse', but related to runtime space.
@@ -1232,7 +1237,7 @@ deb12cis_journald_runtimemaxuse: 10M
 ## Control 6.2.1.3 - Ensure journald log rotation is configured per site policy
 # This variable configures the actual amount of disk space to keep free
 # Similar with 'deb12cis_journald_systemkeepfree', but related to runtime space.
-deb12cis_journald_runtimekeepfree: 100G
+deb12cis_journald_runtimekeepfree: 50M
 ## Control 6.2.1.3 - Ensure journald log rotation is configured per site policy
 # Current variable governs the settings for log retention(how long the log files will be kept).
 # Thus, it specifies the maximum time to store entries in a single journal
@@ -1301,8 +1306,8 @@ deb12cis_auditd_admin_space_left_action: halt
 
 # Controls 6.2.4.1 - 6.2.4.3
 # Group owner applied to the auditd log files.
-# The benchmark accepts root or adm; auditd re-applies the log_group value
-# from /etc/audit/auditd.conf on every restart, so this must match it.
+# The benchmark accepts root or adm; 6.2.4.3 also writes it as log_group
+# in /etc/audit/auditd.conf, which auditd re-applies on every restart.
 deb12cis_auditd_log_group: adm
 
 # This value governs if the below extra-vars for auditd should be used by the role

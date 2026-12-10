@@ -9,6 +9,7 @@
     - level1-workstation
     - automated
     - audit
+    - patch
     - journald
     - rule_6.1.1.1
     - NIST800-53R5_AU-2
@@ -29,6 +30,7 @@
     - level1-workstation
     - manual
     - audit
+    - patch
     - journald
     - rule_6.1.1.2
     - NIST800-53R5_AU-2
@@ -51,7 +53,7 @@
       when: discovered_journald_tmpfile_override.stat.exists
       ansible.builtin.shell: |
         set -o pipefail
-        grep -E 'z /var/log/journal/%m/system.journal \d*' /usr/lib/tmpfiles.d/systemd.conf
+        grep -E '^z /var/log/journal/%m/system.journal [0-9]+' /etc/tmpfiles.d/systemd.conf
       args:
         executable: "{{ deb12cis_shell_executable }}"
       changed_when: false
@@ -64,7 +66,7 @@
         - discovered_journald_tmpfile_override.stat.exists
         - discovered_journald_fileperms_override.stdout | length > 0
       ansible.builtin.debug:
-        msg: "Warning!! - tmpfiles override found /usr/lib/tmpfiles.d/systemd.conf affecting journald files please confirm matches site policy"
+        msg: "Warning!! - tmpfiles override found /etc/tmpfiles.d/systemd.conf affecting journald files please confirm matches site policy"
 
     - name: "6.1.1.2 | AUDIT | Ensure journald log file access is configured | Warning if override found"
       when:
@@ -144,13 +146,9 @@
     - name: "6.1.1.4 | PATCH | Ensure only one logging system is in use | when system uses rsyslog"
       when:
         - deb12cis_syslog_type == 'rsyslog'
-        - "'journald' in ansible_facts['packages']"
+        - "'rsyslog' in ansible_facts['packages']"
       ansible.builtin.systemd_service:
-        name: journald
-        state: stopped
-        masked: true
-      loop:
-        - systemd-journald
-        - systemd-journal-upload
-        - systemd-journal-remote.socket
-        - systemd-journal-remote.service
+        name: rsyslog
+        state: started
+        enabled: true
+        masked: false

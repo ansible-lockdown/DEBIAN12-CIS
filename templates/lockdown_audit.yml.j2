@@ -27,6 +27,9 @@ deb12cis_level_2: {{ deb12cis_level_2 }}
 #  to enable rules that may have IO impact on a system e.g. full filesystem scans or CPU heavy
 run_heavy_tests: {{ audit_run_heavy_tests }}
 
+# Interactive UID_MIN discovered from /etc/login.defs, used by the auid audit rule tests
+min_int_uid: {{ prelim_min_int_uid }}
+
 #  True is BIOS based system else set to false
 deb12cis_legacy_boot: {{ deb12cis_legacy_boot }}
 
@@ -492,8 +495,6 @@ deb12cis_rsync_server: {{ deb12cis_rsync_server }}
 deb12cis_rsync_mask: {{ deb12cis_rsync_mask }}
 deb12cis_snmp_server: {{ deb12cis_snmp_server }}
 deb12cis_snmp_mask: {{ deb12cis_snmp_mask }}
-deb12cis_telnet_server: {{ deb12cis_telnet_server }}
-deb12cis_telnet_mask: {{ deb12cis_telnet_mask }}
 deb12cis_tftp_server: {{ deb12cis_tftp_server }}
 deb12cis_tftp_mask: {{ deb12cis_tftp_mask }}
 deb12cis_squid_server: {{ deb12cis_squid_server }}
@@ -580,7 +581,7 @@ deb12cis_sshd_ciphers: {{ deb12cis_sshd_ciphers }}
 deb12cis_sshd_macs: {{ deb12cis_sshd_macs }}
 deb12cis_sshd_kex_algorithms: {{ deb12cis_sshd_kex_algorithms }}
 
-deb12cis_sshd_config_file: /etc/ssh/sshd_config
+deb12cis_sshd_config_file: {{ deb12cis_sshd_config_file }}
 
 ## 5.1.4 Note the following to understand precedence and layout , comma seperated
 deb12cis_sshd_allow_users: {{ deb12cis_sshd_allow_users }}
@@ -606,6 +607,7 @@ deb12cis_pass_warn_age: {{ deb12cis_pass_warn_age }}
 deb12cis_force_user_maxdays: {{ deb12cis_force_user_maxdays }}
 deb12cis_force_user_mindays: {{ deb12cis_force_user_mindays }}
 deb12cis_force_user_warnage: {{ deb12cis_force_user_warnage }}
+deb12cis_inactivelock_include_root: {{ deb12cis_inactivelock_include_root }}
 
 # Section 6
 
@@ -625,6 +627,7 @@ deb12cis_syslog_type: {{ deb12cis_syslog_type }}
 deb12cis_system_is_log_server: {{ deb12cis_system_is_log_server }}
 
 # Log server settings
+deb12cis_remote_log_server: {{ deb12cis_remote_log_server }}
 deb12cis_remote_log_host: {{ deb12cis_remote_log_host }}
 deb12cis_remote_log_port: {{ deb12cis_remote_log_port }}
 deb12cis_remote_log_protocol: {{ deb12cis_remote_log_protocol }}

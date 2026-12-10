@@ -3,7 +3,7 @@
 ## YOUR CHANGES WILL BE LOST!
 
 # IPv6 disable
-{% if deb12cis_rule_3_1_1 and not deb12cis_ipv6_required %}
+{% if deb12cis_rule_3_1_1 and not deb12cis_ipv6_required and prelim_ipv6_kernel.stat.exists %}
 net.ipv6.conf.all.disable_ipv6 = 1
 net.ipv6.conf.default.disable_ipv6 = 1
 {% endif %}

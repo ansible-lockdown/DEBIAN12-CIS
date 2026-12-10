@@ -13,6 +13,8 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
+    - manual
     - patch
     - rule_5.3.3.2.1
     - rule_5.3.3.2.2
@@ -43,6 +45,8 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
+    - manual
     - patch
     - rule_5.3.3.2.1
     - rule_5.3.3.2.2
@@ -287,6 +291,7 @@
     - patch
     - rule_5.3.3.2.8
     - pam
+    - NIST800-53R5_IA-5
   ansible.builtin.template:
     src: "{{ deb12cis_passwd_quality_enforce_root_file }}.j2"
     dest: "/{{ deb12cis_passwd_quality_enforce_root_file }}"

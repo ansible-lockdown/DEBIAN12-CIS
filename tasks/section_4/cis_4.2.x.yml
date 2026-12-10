@@ -35,7 +35,9 @@
 
 # Adding the allow OpenSSH rule while enabling ufw to allow ansible to run after enabling
 - name: "4.2.3 | PATCH | Ensure ufw service is enabled"
-  when: deb12cis_rule_4_2_3
+  when:
+    - deb12cis_rule_4_2_3
+    - not ansible_check_mode or 'ufw' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
@@ -58,7 +60,9 @@
         state: started
 
 - name: "4.2.4 | PATCH | Ensure ufw loopback traffic is configured"
-  when: deb12cis_rule_4_2_4
+  when:
+    - deb12cis_rule_4_2_4
+    - not ansible_check_mode or 'ufw' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
@@ -98,7 +102,9 @@
       notify: Reload ufw
 
 - name: "4.2.5 | PATCH | Ensure ufw outbound connections are configured"
-  when: deb12cis_rule_4_2_5
+  when:
+    - deb12cis_rule_4_2_5
+    - not ansible_check_mode or 'ufw' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
@@ -142,14 +148,13 @@
     - name: "4.2.6 | AUDIT | Ensure ufw firewall rules exist for all open ports | Get list of open ports"
       ansible.builtin.command: ss -4tuln
       changed_when: false
-      failed_when: false
       check_mode: false
       register: discovered_ufw_open_listen_portss
 
     - name: "4.2.6 | AUDIT | Ensure ufw firewall rules exist for all open ports | Get list of firewall rules"
+      when: not ansible_check_mode or 'ufw' in ansible_facts['packages']
       ansible.builtin.command: ufw status
       changed_when: false
-      failed_when: false
       check_mode: false
       register: discovered_ufw_current_firewall_rules
 
@@ -161,14 +166,16 @@
           - "*****---Open Listen Ports---*****"
           - "{{ discovered_ufw_open_listen_portss.stdout_lines }}"
           - "*****---Firewall Rules---*****"
-          - "{{ discovered_ufw_current_firewall_rules.stdout_lines }}"
+          - "{{ discovered_ufw_current_firewall_rules.stdout_lines | default([]) }}"
 
     - name: "4.2.6 | AUDIT | Ensure ufw firewall rules exist for all open ports | Set warning count"
       ansible.builtin.import_tasks:
         file: warning_facts.yml
 
 - name: "4.2.7 | PATCH | Ensure ufw default deny firewall policy"
-  when: deb12cis_rule_4_2_7
+  when:
+    - deb12cis_rule_4_2_7
+    - not ansible_check_mode or 'ufw' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
@@ -192,6 +199,7 @@
     - deb12cis_rule_4_2_1
     - deb12cis_firewall_package == "ufw"
     - deb12cis_ufw_use_sysctl
+    - not ansible_check_mode or 'ufw' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation

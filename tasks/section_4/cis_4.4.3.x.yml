@@ -1,11 +1,13 @@
 ---
 
 - name: "4.4.3.1 | PATCH | Ensure ip6tables default deny firewall policy"
-  when: deb12cis_rule_4_4_3_1
+  when:
+    - deb12cis_rule_4_4_3_1
+    - not ansible_check_mode or 'iptables' in ansible_facts['packages']
   tags:
     - level1-server
+    - level1-workstation
     - automated
-    - level1-workstationå
     - patch
     - rule_4.4.3.1
     - ip6tables
@@ -45,6 +47,7 @@
   when:
     - deb12cis_rule_4_4_3_2
     - not deb12cis_ipv4_required
+    - not ansible_check_mode or 'iptables' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
@@ -86,6 +89,7 @@
   when:
     - deb12cis_rule_4_4_3_3
     - not deb12cis_ipv4_required
+    - not ansible_check_mode or 'iptables' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
@@ -131,14 +135,13 @@
     - name: "4.4.3.4 | AUDIT | Ensure ip6tables firewall rules exist for all open ports | Get list of open ports"
       ansible.builtin.command: ss -6tuln
       changed_when: false
-      failed_when: false
       check_mode: false
       register: discovered_ipv6_open_ports
 
     - name: "4.4.3.4 | AUDIT | Ensure ip6tables firewall rules exist for all open ports | Get list of rules"
+      when: not ansible_check_mode or 'iptables' in ansible_facts['packages']
       ansible.builtin.command: ip6tables -L INPUT -v -n
       changed_when: false
-      failed_when: false
       check_mode: false
       register: discovered_ipv6_iptables_current_rules
 
@@ -150,7 +153,7 @@
           - "Open Ports:"
           - "{{ discovered_ipv6_open_ports.stdout_lines }}"
           - "Current Rules:"
-          - "{{ discovered_ipv6_iptables_current_rules.stdout_lines }}"
+          - "{{ discovered_ipv6_iptables_current_rules.stdout_lines | default([]) }}"
 
     - name: "4.4.3.4 | AUDIT | Ensure ip6tables firewall rules exist for all open ports | Set warning count"
       ansible.builtin.import_tasks:

@@ -62,11 +62,10 @@
     - name: "Check password set for {{ ansible_facts['env']['SUDO_USER'] }} | password state"  # noqa name[template]
       ansible.builtin.shell: |
         set -o pipefail
-        (grep {{ ansible_facts['env']['SUDO_USER'] }} /etc/shadow || echo 'not found:not found') | awk -F: '{print $2}'
+        awk -F: -v u='{{ ansible_facts['env']['SUDO_USER'] }}' '$1 == u {print $2; f=1} END {if (!f) print "not found"}' /etc/shadow
       args:
         executable: "{{ deb12cis_shell_executable }}"
       changed_when: false
-      failed_when: false
       check_mode: false
       no_log: true
       register: prelim_ansible_user_password_set
@@ -77,7 +76,9 @@
         msg: "No local account found for {{ ansible_facts['env']['SUDO_USER'] }} user. Skipping local account checks."
 
     - name: "Check local account"
-      when: prelim_ansible_user_password_set.stdout != "not found"
+      when:
+        - prelim_ansible_user_password_set.stdout != "not found"
+        - ansible_facts['env']['SUDO_USER'] not in deb12cis_sudoers_exclude_nopasswd_list
       block:
         - name: "Check password set for {{ ansible_facts['env']['SUDO_USER'] }} | Assert local password set"  # noqa name[template]
           ansible.builtin.assert:
@@ -110,7 +111,7 @@
       args:
         executable: "{{ deb12cis_shell_executable }}"
       changed_when: false
-      failed_when: false
+      failed_when: prelim_check_root_passwd_set.rc not in [ 0, 1 ]
       check_mode: false
       register: prelim_check_root_passwd_set
 
@@ -173,7 +174,9 @@
     file: section_7/main.yml
 
 - name: "Run auditd logic"
-  when: update_audit_template
+  when:
+    - update_audit_template
+    - not ansible_check_mode or 'auditd' in ansible_facts['packages']
   tags: always
   ansible.builtin.import_tasks:
     file: auditd.yml
@@ -206,7 +209,7 @@
         state: directory
         owner: root
         group: root
-        mode: 'u=rwx,go=rx'
+        mode: 'go-w'
 
     - name: Create ansible facts file and levels applied if audit facts not present
       ansible.builtin.template:
@@ -214,7 +217,7 @@
         dest: "{{ ansible_facts_path }}/compliance_facts.fact"
         owner: root
         group: root
-        mode: 'u-x,go=r'
+        mode: 'u-x,go-wx'
 
 - name: Fetch audit files
   when:

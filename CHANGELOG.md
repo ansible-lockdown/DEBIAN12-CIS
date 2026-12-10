@@ -1,5 +1,121 @@
 # Changes to DEB12CIS
 
+## CIS Benchmark v1.1.0
+## December 2026 - QA fixes
+
+- 1.1.1.x, 3.2.x: modules unloaded, in use sets reboot required
+- 1.1.1.6: overlay module unloaded by its kernel name
+- 1.1.1.6: install and blacklist lines use the overlay module name
+- 1.1.1.10: discovery script run with the script module
+- 1.1.2.x.1: partition absent warnings fire
+- 1.1.2.1.2 - 1.1.2.1.4: tmpfs /tmp in fstab gets its options
+- mount option handlers keep the fstab source, dump and passno
+- 1.2.2.1: package cache refreshed before upgrade
+- 1.3.1.2: apparmor=1 and security=apparmor set in GRUB_CMDLINE_LINUX
+- 1.4.1: grub user file not world readable, no_log
+- 1.4.2: grub.cfg mode set without touch
+- 1.7.10: XDMCP Enable=true commented out in the xdmcp section only
+- 2.1.x: mask tasks only stop and disable installed services
+- 2.1.2: avahi-daemon and avahi-autoipd removed
+- 2.1.3, 2.1.4, 2.1.18: mask unit names corrected (isc-dhcp-server6, named, nginx)
+- 2.1.18: nginx-plus removed with nginx
+- 2.1.20: X server kept when deb12cis_desktop_required
+- 2.2.1: gated on deb12cis_nis_client_required
+- 2.4.1.8: cron.allow group crontab when the group exists
+- 3.1.2: wireless modules only captured when an adapter exists
+- 4.1.1: more than one firewall warning fires
+- 5.1.x: settings written to deb12cis_sshd_config_file
+- 5.1.x: regexps skip Match blocks, new lines go before Include and Match
+- 5.1.1: sshd_config.d files covered
+- 5.2.2: Defaults !use_pty changed to use_pty
+- 5.2.6: timestamp_timeout replace matches -1
+- 5.3.3.x: pam-auth-update handlers flushed after section 5.3
+- 5.3.3.2.x: discovery tagged automated and manual
+- 5.4.1.1: stricter per-user max days kept
+- 5.4.1.5: deb12cis_inactivelock_include_root added
+- 5.4.1.x, 5.4.2.x, 7.2.x: user lists matched by line
+- 5.4.2.1: extra UID 0 accounts locked, no longer abort the play
+- 5.4.2.2: GID 0 users moved to their own group, no longer deleted
+- 5.4.2.7: system accounts selected by UID, deb12cis_system_users_shell added
+- 5.4.2.8, 7.2.2: locked accounts no longer get a home directory
+- 5.4.3.1: nologin commented out in /etc/shells
+- 6.1.1.1, 6.1.1.2: patch tag added
+- 6.1.1.2: checks the tmpfiles.d override
+- 6.1.1.4: rsyslog enabled when deb12cis_syslog_type is rsyslog
+- 6.1.2.2: ForwardToSyslog change restarts journald
+- 6.1.3.2: rsyslog started and unmasked
+- 6.1.3.3: restarts journald
+- 6.1.4.1: find follows symlinks, lastlog, wtmp and btmp anchored
+- 6.2.x: immutable state read from the kernel
+- auditd rules reload when not immutable, reboot requested when immutable
+- 98_auditd_exception.rules excludes the listed users
+- 6.2.2.4, 6.2.3.x: missing tags added
+- 6.3.3: level 2 tags
+- 7.1.11: world writable search uses the benchmark exclusions
+- 7.2.2: empty password loop fixed
+- 7.2.9: permissions and ACLs only on existing home directories
+- 7.2.10: dot file owner matched by exact home directory
+- level tags corrected (1.1.1.10, 1.7.8, 1.7.9, 2.1.11, 2.1.20, 3.3.11, 4.4.3.1, 6.2.3.15)
+- titles aligned (1.1.1.7, 1.3.1.3, 5.2.4, 5.4.1.1, 6.1.3.5, 7.1.11, 7.1.13)
+- tag typos fixed (automation, permissionss)
+- interactive user filters exclude false shells, account names anchored
+- playbook user shadow check matches the exact account, skipped for NOPASSWD excluded users
+- route flush handlers use sysctl -w
+- Restart rsyslog handler skipped in check mode without rsyslog
+- audit content directory removed before each copy
+- audit capture skipped in check mode
+- journald SystemKeepFree 500M, RuntimeKeepFree 50M
+- deb12cis_sshd_config_file and deb12cis_inactivelock_include_root passed to the audit
+- community.crypto and the disa galaxy tag removed
+- actions/checkout v7.0.1, workflow actions on release tags, actions.lock, dependabot
+- 1.5.x, 3.3.x: live sysctl values set, conflicting entries in /etc commented out
+- 1.5.3: ignoreerrors and /etc/sysctl.conf write removed
+- 3.3.1, 3.3.2: sysctl template lines skipped when deb12cis_is_router
+- IPv6 sysctl settings skipped when the kernel has no IPv6
+- procps installed for sysctl
+- 1.6.4 - 1.6.6: absent banner files skipped
+- 5.2.4: NOPASSWD fix works with an empty exclude list
+- 5.4.1.1 - 5.4.1.3: password hashes matched, root included when forced
+- 5.4.1.1: root without a last change date warned, not expired
+- 5.4.1.5: INACTIVE above 45 or unset corrected, stricter kept
+- 5.4.2.6: root umask fixed in .bash_profile and .bashrc when present, no file created
+- 5.4.3.3: UMASK added to login.defs when absent, weak profile umask values tightened
+- 6.1.3.3: ForwardToSyslog=yes in a journald drop-in, other entries commented out
+- 6.1.3.6: remote log forwarding only with deb12cis_remote_log_server, omfwd action
+- 6.1.3.7: imtcp receive lines commented out in rsyslog.conf and rsyslog.d
+- 6.1.3.7: log servers get the imtcp module and input lines
+- 6.1.4.1: log file classes, owner and group from the benchmark
+- 6.2.4.1 - 6.2.4.3: rotated audit logs included, skipped without auditd.conf
+- 6.2.4.3: log_group written to auditd.conf
+- 7.1.12: unowned directories found, benchmark mount filter
+- deb12cis_remote_log_server passed to the audit
+- dependabot target set to the benchmark line
+- 1.1.1.10: script follows the benchmark audit, warns only when modules need review
+- 1.2.2.1: NIST tag without a benchmark reference removed
+- 1.6.1 - 1.6.3: banner files owned by root
+- 3.1.2: wireless modules set to /bin/false and unloaded
+- 5.4.2.2: uid 0 accounts and / or /root homes warned, not moved
+- 6.2.1.3, 6.2.1.4: audit and audit_backlog_limit set in GRUB_CMDLINE_LINUX
+- 6.2.3.19: kernel module rules use auid!=unset
+- 7.2.5 - 7.2.7: pwck pipe removed
+- auditd rules use the discovered UID_MIN
+- UID_MIN discovered before the pre-remediation audit, min_int_uid passed to the audit
+- check mode skips tasks for packages not yet installed
+- discovery tasks fail on real errors
+- NIST tags added from the benchmark references
+- Update-grub handler skipped in containers, ignore_errors removed
+- pre-remediation audit no longer removes the audit content directory
+- ghost container toggles and telnet server vars removed
+- orphan registers removed
+- test_inv and prompt.md ignored
+- ci: PR pipelines triggered by pull_request, not pull_request_target; fork and Dependabot PRs skipped
+- ci: first-interaction welcome job removed
+- ci: PR pipelines merged into lockdown_workflow.yml
+- ci: each run publishes its result as a pipeline badge
+- ci: test instance destroyed unless debug is enabled
+- ci: aws-actions/configure-aws-credentials 6.3.2
+- docs: README rendered from the canonical template
+
 ## Based on CIS v1.1.0 - October 2026 Updates
 
 - pam-configs templates: managed-by-ansible header removed
