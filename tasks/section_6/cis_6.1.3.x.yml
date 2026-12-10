@@ -20,7 +20,9 @@
     state: present
 
 - name: "6.1.3.2 | PATCH | Ensure rsyslog service is enabled and active"
-  when: deb12cis_rule_6_1_3_2
+  when:
+    - deb12cis_rule_6_1_3_2
+    - not ansible_check_mode or 'rsyslog' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
@@ -33,7 +35,9 @@
     - rsyslog
   ansible.builtin.systemd:
     name: rsyslog
+    state: started
     enabled: true
+    masked: false
 
 - name: "6.1.3.3 | PATCH | Ensure journald is configured to send logs to rsyslog"
   when: deb12cis_rule_6_1_3_3
@@ -49,14 +53,48 @@
     - NIST800-53R5_AU-4
     - NIST800-53R5_AU-12
     - NIST800-53R5_MP-2
-  ansible.builtin.lineinfile:
-    path: /etc/systemd/journald.conf
-    regexp: ^ForwardToSyslog=
-    line: ForwardToSyslog=yes
-  notify: Restart rsyslog
+  notify: Restart journald
+  block:
+    - name: "6.1.3.3 | PATCH | Ensure journald is configured to send logs to rsyslog | Ensure drop-in directory exists"
+      ansible.builtin.file:
+        path: /etc/systemd/journald.conf.d
+        state: directory
+        owner: root
+        group: root
+        mode: 'u+x,go-w'
+
+    - name: "6.1.3.3 | PATCH | Ensure journald is configured to send logs to rsyslog | Set ForwardToSyslog in drop-in"
+      ansible.builtin.copy:
+        dest: /etc/systemd/journald.conf.d/forwardtosyslog.conf
+        content: |
+          {{ file_managed_by_ansible }}
+
+          # CIS rule 6_1_3_3
+          [Journal]
+          ForwardToSyslog=yes
+        owner: root
+        group: root
+        mode: 'u-x,g-wx,o-rwx'
+
+    - name: "6.1.3.3 | AUDIT | Ensure journald is configured to send logs to rsyslog | Find other drop-ins setting ForwardToSyslog"
+      ansible.builtin.find:
+        paths: /etc/systemd/journald.conf.d
+        patterns: '*.conf'
+        excludes: forwardtosyslog.conf
+        contains: '\s*ForwardToSyslog\s*='
+      register: discovered_journald_forwardtosyslog_files
+
+    - name: "6.1.3.3 | PATCH | Ensure journald is configured to send logs to rsyslog | Comment out other ForwardToSyslog entries"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        regexp: '^([ \t]*ForwardToSyslog[ \t]*=)'
+        replace: '#\1'
+      loop: "{{ ['/etc/systemd/journald.conf'] + (discovered_journald_forwardtosyslog_files.files | map(attribute='path') | list) }}"
 
 - name: "6.1.3.4 | PATCH | Ensure rsyslog log file creation mode is configured"
-  when: deb12cis_rule_6_1_3_4
+  when:
+    - deb12cis_rule_6_1_3_4
+    - not ansible_check_mode or 'rsyslog' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
@@ -74,7 +112,9 @@
   notify: Restart rsyslog
 
 - name: "6.1.3.5 | PATCH | Ensure rsyslog logging is configured"
-  when: deb12cis_rule_6_1_3_5
+  when:
+    - deb12cis_rule_6_1_3_5
+    - not ansible_check_mode or 'rsyslog' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
@@ -88,7 +128,7 @@
   vars:
     warn_control_id: '6.1.3.5'
   block:
-    - name: "6.1.3.5 | AUDIT | Ensure logging is configured | Find configuration file"
+    - name: "6.1.3.5 | AUDIT | Ensure rsyslog logging is configured | Find configuration file"
       ansible.builtin.shell: |
         set -o pipefail
         grep -r "*.emerg" /etc/* | cut -f1 -d":"
@@ -99,14 +139,14 @@
       check_mode: false
       register: discovered_rsyslog_config_path
 
-    - name: "6.1.3.5 | AUDIT | Ensure logging is configured | Gather rsyslog current config"
+    - name: "6.1.3.5 | AUDIT | Ensure rsyslog logging is configured | Gather rsyslog current config"
       ansible.builtin.command: "cat {{ discovered_rsyslog_config_path.stdout }}"
       changed_when: false
       failed_when: false
       check_mode: false
       register: discovered_rsyslog_config
 
-    - name: "6.1.3.5 | AUDIT | Ensure logging is configured | Message out config"
+    - name: "6.1.3.5 | AUDIT | Ensure rsyslog logging is configured | Message out config"
       when: not deb12cis_rsyslog_ansiblemanaged
       ansible.builtin.debug:
         msg:
@@ -147,7 +187,9 @@
 - name: "6.1.3.6 | PATCH | Ensure rsyslog is configured to send logs to a remote log host"
   when:
     - deb12cis_rule_6_1_3_6
+    - deb12cis_remote_log_server
     - not deb12cis_system_is_log_server
+    - not ansible_check_mode or 'rsyslog' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
@@ -159,12 +201,14 @@
   ansible.builtin.blockinfile:
     path: /etc/rsyslog.conf
     block: |
-      ##Enable sending of logs over TCP add the following line:
-      *.* @@{{ deb12cis_remote_log_host }}
+      *.* action(type="omfwd" target="{{ deb12cis_remote_log_host }}" port="{{ deb12cis_remote_log_port }}" protocol="{{ deb12cis_remote_log_protocol }}" action.resumeRetryCount="{{ deb12cis_remote_log_retrycount }}" queue.type="LinkedList" queue.size="{{ deb12cis_remote_log_queuesize }}")
     insertafter: EOF
+  notify: Restart rsyslog
 
 - name: "6.1.3.7 | PATCH | Ensure rsyslog is not configured to receive logs from a remote client"
-  when: deb12cis_rule_6_1_3_7
+  when:
+    - deb12cis_rule_6_1_3_7
+    - not ansible_check_mode or 'rsyslog' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
@@ -177,15 +221,21 @@
     - NIST800-53R5_CM-6
     - rsyslog
   block:
+    - name: "6.1.3.7 | AUDIT | Ensure rsyslog is not configured to receive logs from a remote client | Find drop-ins accepting remote logs"
+      when: not deb12cis_system_is_log_server
+      ansible.builtin.find:
+        paths: /etc/rsyslog.d
+        patterns: '*.conf'
+        contains: '(?i)\s*(module\(\s*load\s*=\s*"?imtcp\b[^)\n]*\)|input\(\s*type\s*=\s*"?imtcp\b[^)\n]*\)|\$ModLoad\s+imtcp\b|\$(InputTCPServerRun|InputRELPServerRun|UDPServerRun)\b)'
+      register: discovered_rsyslog_receive_files
+
     - name: "6.1.3.7 | PATCH | Ensure rsyslog is not configured to receive logs from a remote client | When not a log host"
       when: not deb12cis_system_is_log_server
       ansible.builtin.replace:
-        path: /etc/rsyslog.conf
-        regexp: '({{ item }})'
+        path: "{{ item }}"
+        regexp: '(?i)^([ \t]*(module\(\s*load\s*=\s*"?imtcp\b[^)\n]*\)|input\(\s*type\s*=\s*"?imtcp\b[^)\n]*\)|\$ModLoad\s+imtcp\b|\$(InputTCPServerRun|InputRELPServerRun|UDPServerRun)\b))'
         replace: '#\1'
-      with_items:
-        - '^(\$ModLoad|module(load="imtcp"))'
-        - '^(\$(InputTCP|InputRELP|UDP)ServerRun|input(type="imtcp" port=".*"))'
+      loop: "{{ ['/etc/rsyslog.conf'] + (discovered_rsyslog_receive_files.files | map(attribute='path') | list) }}"
       notify: Restart rsyslog
 
     - name: "6.1.3.7 | PATCH | Ensure rsyslog is not configured to receive logs from a remote client | When a log server"
@@ -194,15 +244,16 @@
         path: /etc/rsyslog.conf
         regexp: "{{ item.regexp }}"
         line: "{{ item.line }}"
-      with_items:
-        - { regexp: '^\$ModLoad|^#\$ModLoad', line: '$ModLoad imtcp' }
-        - { regexp: '^\$InputTCPServerRun|^#\$InputTCPServerRun', line: '$InputTCPServerRun 514' }
+      loop:
+        - { regexp: '^\s*#?\s*(module\(\s*load\s*=\s*"?imtcp\b|\$ModLoad\s+imtcp\b)', line: 'module(load="imtcp")' }
+        - { regexp: '^\s*#?\s*(input\(\s*type\s*=\s*"?imtcp\b|\$InputTCPServerRun\b)', line: 'input(type="imtcp" port="514")' }
       notify: Restart rsyslog
 
 - name: "6.1.3.8 | PATCH | Ensure logrotate is configured"
   when:
     - deb12cis_rule_6_1_3_8
     - deb12cis_system_is_log_server
+    - not ansible_check_mode or 'rsyslog' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation

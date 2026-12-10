@@ -3,8 +3,8 @@
 ## This file is managed by Ansible, YOUR CHANGES WILL BE LOST!
 
 # IPv6 Network sysctl
-{% if deb12cis_ipv6_required %}
-{% if deb12cis_rule_3_3_1 %}
+{% if deb12cis_ipv6_required and prelim_ipv6_kernel.stat.exists %}
+{% if deb12cis_rule_3_3_1 and not deb12cis_is_router %}
 # CIS 3.3.1
 net.ipv6.conf.all.forwarding = 0
 {% endif %}

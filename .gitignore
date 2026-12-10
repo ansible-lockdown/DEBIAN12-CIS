@@ -9,6 +9,8 @@ tests/Dockerfile
 packer_cache
 delete*
 ignore*
+test_inv
+prompt.md
 # VSCode
 .vscode
 vagrant
