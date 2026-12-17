@@ -16,8 +16,8 @@
     - NIST800-53R5_IA-5
   ansible.builtin.replace:
     path: /etc/shells
-    regexp: nologin
-    replace: ""
+    regexp: ^([ \t]*[^#\s].*nologin.*)$
+    replace: '# \1'
 
 - name: "5.4.3.2 | PATCH | Ensure default user shell timeout is configured"
   when: deb12cis_rule_5_4_3_2
@@ -53,10 +53,28 @@
     - rule_5.4.3.3
     - NIST800-53R5_AC-3
     - NIST800-53R5_MP-2
-  ansible.builtin.replace:
-    path: "{{ item.path }}"
-    regexp: (?i)(umask\s+\d+)
-    replace: '{{ item.line }} {{ deb12cis_bash_umask }}'
-  loop:
-    - { path: '/etc/profile', line: 'umask' }
-    - { path: '/etc/login.defs', line: 'UMASK' }
+  block:
+    - name: "5.4.3.3 | AUDIT | Ensure default user umask is configured | Find shell and login files setting umask"
+      ansible.builtin.shell: |
+        set -o pipefail
+        grep -lPsi -- '^\h*umask\h+\S' /etc/profile /etc/bashrc /etc/bash.bashrc /etc/login.defs /etc/default/login /etc/profile.d/*.sh
+      args:
+        executable: "{{ deb12cis_shell_executable }}"
+      changed_when: false
+      failed_when: discovered_umask_files.rc not in [ 0, 1, 2 ]
+      check_mode: false
+      register: discovered_umask_files
+
+    - name: "5.4.3.3 | PATCH | Ensure default user umask is configured | Tighten weak umask statements"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        regexp: '(?i)^([ \t]*umask[ \t]+)(?!(?:0{0,2}[0-7]?[2367]7|u=[rwx]{0,3},g=[rx]{0,2},o=)(?:[\s#;]|$)|[-$])[^\s#;]+'
+        replace: '\g<1>{{ deb12cis_bash_umask }}'
+      loop: "{{ discovered_umask_files.stdout_lines }}"
+
+    - name: "5.4.3.3 | PATCH | Ensure default user umask is configured | Set UMASK in login.defs when not set"
+      when: "'/etc/login.defs' not in discovered_umask_files.stdout_lines"
+      ansible.builtin.lineinfile:
+        path: /etc/login.defs
+        regexp: '(?i)^[ \t]*UMASK[ \t]+'
+        line: "UMASK {{ deb12cis_bash_umask }}"

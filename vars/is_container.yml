@@ -15,7 +15,6 @@ deb12cis_rule_1_1_1_7: false
 deb12cis_rule_1_1_1_8: false
 deb12cis_rule_1_1_1_9: false
 deb12cis_rule_1_1_1_10: false
-deb12cis_rule_1_1_1_11: false
 
 ## AppArmor enforcement (no kernel/GRUB in container)
 deb12cis_rule_1_3_1_2: false
@@ -94,10 +93,6 @@ deb12cis_rule_3_3_11: false
 
 ## Firewall (no iptables/nftables/ufw in containers)
 deb12cis_rule_4_1_1: false
-deb12cis_rule_4_1_2: false
-deb12cis_rule_4_1_3: false
-deb12cis_rule_4_1_4: false
-deb12cis_rule_4_1_5: false
 deb12cis_rule_4_2_1: false
 deb12cis_rule_4_2_2: false
 deb12cis_rule_4_2_3: false

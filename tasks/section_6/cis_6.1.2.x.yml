@@ -37,6 +37,7 @@
     - NIST800-53R5_AU-2
     - NIST800-53R5_AU-7
     - NIST800-53R5_AU-12
+  notify: Restart journald
   block:
     - name: "6.1.2.2 | PATCH | Ensure journald ForwardToSyslog is disabled | Add file"
       ansible.builtin.template:

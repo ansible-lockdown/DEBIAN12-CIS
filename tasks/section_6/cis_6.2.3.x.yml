@@ -205,8 +205,8 @@
   when: deb12cis_rule_6_2_3_15
   tags:
     - level2-server
+    - level2-workstation
     - automated
-    - level2- workstation
     - patch
     - auditd
     - rule_6.2.3.15
@@ -311,6 +311,7 @@
 
 - name: Auditd | 6.2.3.x | Auditd controls updated
   when: update_audit_template
+  tags: always
   ansible.builtin.debug:
     msg: "Auditd Controls handled in POST using template - updating /etc/auditd/rules.d/99_auditd.rules"
   changed_when: false

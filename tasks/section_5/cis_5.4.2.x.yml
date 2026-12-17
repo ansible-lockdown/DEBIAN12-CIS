@@ -1,9 +1,7 @@
 ---
 
 - name: "5.4.2.1 | PATCH | Ensure root is the only UID 0 account"
-  when:
-    - deb12cis_rule_5_4_2_1
-    - deb12cis_disruption_high
+  when: deb12cis_rule_5_4_2_1
   tags:
     - level1-server
     - level1-workstation
@@ -18,22 +16,39 @@
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   block:
-    - name: "5.4.2.1 | AUDIT | Ensure root is the only UID 0 account | find account"
+    - name: "5.4.2.1 | AUDIT | Ensure root is the only UID 0 account | Get accounts with UID 0"
       ansible.builtin.shell: |
         set -o pipefail
-        cat /etc/passwd | awk -F: '($3 == 0 && $1 != "root") {i++;print $1 } END {exit i}'
+        awk -F: '($3 == 0 && $1 != "root") {print $1}' /etc/passwd
       args:
         executable: "{{ deb12cis_shell_executable }}"
       changed_when: false
       check_mode: false
       register: discovered_uid_zero_accounts_except_root
 
-    - name: "5.4.2.1 | AUDIT | Ensure root is the only UID 0 account | lock non root"
-      when: discovered_uid_zero_accounts_except_root.rc
-      ansible.builtin.command: passwd -l {{ item }}
-      changed_when: false
-      failed_when: false
+    - name: "5.4.2.1 | PATCH | Ensure root is the only UID 0 account | Lock other UID 0 accounts"
+      when:
+        - deb12cis_disruption_high
+        - discovered_uid_zero_accounts_except_root.stdout_lines | length > 0
+      ansible.builtin.user:
+        name: "{{ item }}"
+        password_lock: true
+        create_home: false
       loop: "{{ discovered_uid_zero_accounts_except_root.stdout_lines }}"
+
+    - name: "5.4.2.1 | AUDIT | Ensure root is the only UID 0 account | Warn on other UID 0 accounts"
+      when: discovered_uid_zero_accounts_except_root.stdout_lines | length > 0
+      ansible.builtin.debug:
+        msg:
+          - "Warning!! These accounts have UID 0{{ ' and have been locked' if deb12cis_disruption_high else '' }}, remove them or assign a new UID"
+          - "{{ discovered_uid_zero_accounts_except_root.stdout_lines }}"
+
+    - name: "5.4.2.1 | AUDIT | Ensure root is the only UID 0 account | Warn count"
+      when: discovered_uid_zero_accounts_except_root.stdout_lines | length > 0
+      ansible.builtin.import_tasks:
+        file: warning_facts.yml
+      vars:
+        warn_control_id: '5.4.2.1'
 
 - name: "5.4.2.2 | PATCH | Ensure root is the only GID 0 account"
   when:
@@ -56,7 +71,7 @@
     - name: "5.4.2.2 | AUDIT | Ensure root is the only GID 0 account | Get members of gid 0"
       ansible.builtin.shell: |
         set -o pipefail
-        awk -F: '($1 !~ /^(sync|shutdown|halt|operator)/ && $4=="0") {print $1}' /etc/passwd | grep -wv 'root'
+        awk -F: '($1 !~ /^(root|sync|shutdown|halt|operator)$/ && $4=="0" && $3!="0" && $6 !~ /^\/(root\/?)?$/) {print $1}' /etc/passwd
       args:
         executable: "{{ deb12cis_shell_executable }}"
       changed_when: false
@@ -64,15 +79,56 @@
       check_mode: false
       register: discovered_gid0_members
 
-    - name: "5.4.2.2 | PATCH | Ensure root is the only GID 0 account | Remove users not root from gid 0"
+    - name: "5.4.2.2 | AUDIT | Ensure root is the only GID 0 account | Get gid 0 members left for manual review"
+      ansible.builtin.shell: |
+        set -o pipefail
+        awk -F: '($1 !~ /^(root|sync|shutdown|halt|operator)$/ && $4=="0" && ($3=="0" || $6 ~ /^\/(root\/?)?$/)) {print $1}' /etc/passwd
+      args:
+        executable: "{{ deb12cis_shell_executable }}"
+      changed_when: false
+      failed_when: discovered_gid0_members_manual.rc not in [ 0, 1 ]
+      check_mode: false
+      register: discovered_gid0_members_manual
+
+    - name: "5.4.2.2 | WARN | Ensure root is the only GID 0 account | Warning for members left in gid 0"
+      when: discovered_gid0_members_manual.stdout | length > 0
+      ansible.builtin.debug:
+        msg:
+          - "Warning!! These accounts have UID 0 or home / or /root and are left in GID 0 - changing their primary group would regroup the files under that home. Please resolve manually"
+          - "{{ discovered_gid0_members_manual.stdout_lines }}"
+
+    - name: "5.4.2.2 | WARN | Ensure root is the only GID 0 account | warn_count"
+      when: discovered_gid0_members_manual.stdout | length > 0
+      ansible.builtin.import_tasks:
+        file: warning_facts.yml
+      vars:
+        warn_control_id: "5.4.2.2"
+
+    - name: "5.4.2.2 | PATCH | Ensure root is the only GID 0 account | Move users not root out of gid 0"
       when:
         - discovered_gid0_members is defined
         - discovered_gid0_members.stdout | length > 0
-      ansible.builtin.user:
-        name: "{{ item }}"
-        group: root
-        state: absent
-      loop: "{{ discovered_gid0_members.stdout_lines }}"
+      block:
+        - name: "5.4.2.2 | PATCH | Ensure root is the only GID 0 account | Create a group for each user"
+          ansible.builtin.group:
+            name: "{{ item }}"
+            state: present
+          loop: "{{ discovered_gid0_members.stdout_lines }}"
+          register: discovered_gid0_member_groups
+
+        - name: "5.4.2.2 | PATCH | Ensure root is the only GID 0 account | Move each user to its own primary group"
+          when: not (ansible_check_mode and item.changed)
+          ansible.builtin.user:
+            name: "{{ item.item }}"
+            group: "{{ item.item }}"
+            create_home: false
+          loop: "{{ discovered_gid0_member_groups.results }}"
+          register: discovered_gid0_members_moved
+
+        - name: "5.4.2.2 | PATCH | Ensure root is the only GID 0 account | Refresh the captured passwd data"
+          when: discovered_gid0_members_moved.results | default([]) | selectattr('changed') | list | length > 0
+          ansible.builtin.include_tasks:
+            file: parse_etc_password.yml
 
 - name: "5.4.2.3 | AUDIT | Ensure group root is the only GID 0 group"
   when: deb12cis_rule_5_4_2_3
@@ -93,7 +149,7 @@
     - name: "5.4.2.3 | AUDIT | Ensure group root is the only GID 0 group | Get groups with gid 0"
       ansible.builtin.shell: |
         set -o pipefail
-        awk -F: '$3=="0"{print $1}' /etc/group | grep -vw 'root'
+        awk -F: '($3=="0" && $1!="root") {print $1}' /etc/group
       args:
         executable: "{{ deb12cis_shell_executable }}"
       changed_when: false
@@ -234,19 +290,32 @@
     - rule_5.4.2.6
     - NIST800-53R5_AC-3
     - NIST800-53R5_MP-2
-  ansible.builtin.lineinfile:
-    path: /root/.bash_profile
-    regexp: \s*umask
-    line: "umask {{ deb12cis_root_umask }}"
-    create: true
-    mode: 'u+x,g-wx,o-rwx'
+  block:
+    - name: "5.4.2.6 | AUDIT | Ensure root user umask is configured | Check for root shell files"
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /root/.bash_profile
+        - /root/.bashrc
+      register: discovered_root_shell_files
+
+    - name: "5.4.2.6 | PATCH | Ensure root user umask is configured | Tighten weak umask statements"
+      when: item.stat.exists
+      ansible.builtin.replace:
+        path: "{{ item.item }}"
+        regexp: '(?i)^([ \t]*umask[ \t]+)(?!(?:0{0,2}[0-7]?[2367]7|u=[rwx]{0,3},g=[rx]{0,2},o=)(?:[\s#;]|$)|[-$])[^\s#;]+'
+        replace: '\g<1>{{ deb12cis_root_umask }}'
+      loop: "{{ discovered_root_shell_files.results }}"
 
 - name: "5.4.2.7 | PATCH | Ensure system accounts do not have a valid login shell"
   when:
     - deb12cis_rule_5_4_2_7
-    - "item.id not in prelim_interactive_usernames.stdout"
-    - "'root' not in item.id"
     - deb12cis_disruption_high
+    - (item.uid | int < prelim_min_int_uid | int) or (item.uid | int == 65534)
+    - item.id not in ['root', 'halt', 'sync', 'shutdown', 'nfsnobody']
+    - item.id not in deb12cis_system_users_shell
+    - item.id != (ansible_user | default(ansible_facts['env']['SUDO_USER'] | default(ansible_facts['env']['USER'])))
+    - item.shell is not search('(nologin|false)$')
   tags:
     - level1-server
     - level1-workstation
@@ -265,13 +334,29 @@
   loop: "{{ prelim_captured_passwd_data }}"
   loop_control:
     label: "{{ item.id }}"
+  register: discovered_system_accounts_set_nologin
+
+- name: "5.4.2.7 | PATCH | Ensure system accounts do not have a valid login shell | Drop accounts set to nologin from the interactive user list"
+  when:
+    - deb12cis_rule_5_4_2_7
+    - deb12cis_disruption_high
+    - discovered_system_accounts_set_nologin.results | default([]) | selectattr('changed', 'defined') | selectattr('changed') | list | length > 0
+  tags:
+    - level1-server
+    - level1-workstation
+    - automated
+    - patch
+    - shadow_suite
+    - rule_5.4.2.7
+  ansible.builtin.set_fact:
+    prelim_interactive_users: "{{ prelim_interactive_users | default([]) | rejectattr('username', 'in', discovered_system_accounts_set_nologin.results | selectattr('changed', 'defined') | selectattr('changed') | map(attribute='item.id') | list) | list }}"
 
 - name: "5.4.2.8 | PATCH | Ensure accounts without a valid login shell are locked | Lock accounts"
   when:
     - deb12cis_rule_5_4_2_8
     - deb12cis_disruption_high
-    - "item.id not in prelim_interactive_usernames.stdout"
-    - "'root' not in item.id"
+    - item.id not in prelim_interactive_users | default([]) | map(attribute='username') | list
+    - item.id != 'root'
   tags:
     - level1-server
     - level1-workstation
@@ -286,6 +371,7 @@
   ansible.builtin.user:
     name: "{{ item.id }}"
     password_lock: true
+    create_home: false
   loop: "{{ prelim_captured_passwd_data }}"
   loop_control:
     label: "{{ item.id }}"

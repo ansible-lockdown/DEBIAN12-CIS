@@ -120,6 +120,8 @@
     - patch
     - rule_2.4.1.7
     - cron
+    - NIST800-53R5_AC-3
+    - NIST800-53R5_MP-2
   ansible.builtin.file:
     path: /etc/cron.d
     owner: root
@@ -135,6 +137,8 @@
     - patch
     - rule_2.4.1.8
     - cron
+    - NIST800-53R5_AC-3
+    - NIST800-53R5_MP-2
   block:
     - name: "2.4.1.8 | PATCH | Ensure crontab is restricted to authorized users | Remove cron.deny"
       ansible.builtin.file:
@@ -146,12 +150,16 @@
         path: /etc/cron.allow
       register: discovered_cron_allow_status
 
-    - name: "2.4.1.8 | PATCH | Ensure crontab is restricted to authorized users"
+    - name: "2.4.1.8 | AUDIT | Ensure crontab is restricted to authorized users | Check for the crontab group"
+      ansible.builtin.getent:
+        database: group
+
+    - name: "2.4.1.8 | PATCH | Ensure crontab is restricted to authorized users | Create cron.allow if it does not exist"
       when: not discovered_cron_allow_status.stat.exists
       ansible.builtin.file:
         path: /etc/cron.allow
         owner: root
-        group: root
+        group: "{{ 'crontab' if 'crontab' in ansible_facts['getent_group'] else 'root' }}"
         mode: 'u-x,g-wx,o-rwx'
         state: touch
 
@@ -160,5 +168,5 @@
       ansible.builtin.file:
         path: /etc/cron.allow
         owner: root
-        group: root
+        group: "{{ 'crontab' if 'crontab' in ansible_facts['getent_group'] else 'root' }}"
         mode: 'u-x,g-wx,o-rwx'

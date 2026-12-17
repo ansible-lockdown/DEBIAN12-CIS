@@ -17,6 +17,8 @@
       ansible.builtin.template:
         src: etc/motd.j2
         dest: /etc/motd
+        owner: root
+        group: root
         mode: 'u-x,go-wx'
 
     - name: "1.6.1 | PATCH | Ensure message of the day is configured properly | disable dynamic_motd"
@@ -48,6 +50,8 @@
       ansible.builtin.template:
         src: etc/issue.j2
         dest: /etc/issue
+        owner: root
+        group: root
         mode: 'u-x,go-wx'
 
     - name: "1.6.2 | PATCH | Ensure local login warning banner is configured properly | issue"
@@ -71,6 +75,8 @@
       ansible.builtin.template:
         src: etc/issue.net.j2
         dest: /etc/issue.net
+        owner: root
+        group: root
         mode: 'u-x,go-wx'
 
     - name: "1.6.3 | PATCH | Ensure remote login warning banner is configured properly | issue.net"
@@ -89,11 +95,20 @@
     - motd
     - NIST800-53R5_AC-3
     - NIST800-53R5_MP-2
-  ansible.builtin.file:
-    path: /etc/motd
-    owner: root
-    group: root
-    mode: 'u-x,go-wx'
+  block:
+    - name: "1.6.4 | AUDIT | Ensure access to /etc/motd is configured | Discover /etc/motd"
+      ansible.builtin.stat:
+        path: /etc/motd
+        follow: true
+      register: discovered_motd_file
+
+    - name: "1.6.4 | PATCH | Ensure access to /etc/motd is configured | Set owner, group and mode"
+      when: discovered_motd_file.stat.exists
+      ansible.builtin.file:
+        path: /etc/motd
+        owner: root
+        group: root
+        mode: 'u-x,go-wx'
 
 - name: "1.6.5 | PATCH | Ensure access to /etc/issue is configured"
   when: deb12cis_rule_1_6_5
@@ -107,11 +122,20 @@
     - banner
     - NIST800-53R5_AC-3
     - NIST800-53R5_MP-2
-  ansible.builtin.file:
-    path: /etc/issue
-    owner: root
-    group: root
-    mode: 'u-x,go-wx'
+  block:
+    - name: "1.6.5 | AUDIT | Ensure access to /etc/issue is configured | Discover /etc/issue"
+      ansible.builtin.stat:
+        path: /etc/issue
+        follow: true
+      register: discovered_issue_file
+
+    - name: "1.6.5 | PATCH | Ensure access to /etc/issue is configured | Set owner, group and mode"
+      when: discovered_issue_file.stat.exists
+      ansible.builtin.file:
+        path: /etc/issue
+        owner: root
+        group: root
+        mode: 'u-x,go-wx'
 
 - name: "1.6.6 | PATCH | Ensure access to /etc/issue.net is configured"
   when: deb12cis_rule_1_6_6
@@ -125,8 +149,17 @@
     - banner
     - NIST800-53R5_AC-3
     - NIST800-53R5_MP-2
-  ansible.builtin.file:
-    path: /etc/issue.net
-    owner: root
-    group: root
-    mode: 'u-x,go-wx'
+  block:
+    - name: "1.6.6 | AUDIT | Ensure access to /etc/issue.net is configured | Discover /etc/issue.net"
+      ansible.builtin.stat:
+        path: /etc/issue.net
+        follow: true
+      register: discovered_issue_net_file
+
+    - name: "1.6.6 | PATCH | Ensure access to /etc/issue.net is configured | Set owner, group and mode"
+      when: discovered_issue_net_file.stat.exists
+      ansible.builtin.file:
+        path: /etc/issue.net
+        owner: root
+        group: root
+        mode: 'u-x,go-wx'

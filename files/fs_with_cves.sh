@@ -1,22 +1,22 @@
 #! /usr/bin/env bash
 
-# Based on original Script provided by CIS
-# CVEs correct at time of creation - April2024
+# CIS Debian 12 Benchmark v1.1.0 1.1.1.10 audit script
+# exit 99 when a module needs review
 
 {
    a_output=(); a_output2=(); a_modprope_config=(); a_excluded=(); a_available_modules=()
    a_ignore=("xfs" "vfat" "ext2" "ext3" "ext4")
-   a_cve_exists=("afs" "ceph" "cifs" "exfat" "ext" "fat" "fscache" "fuse" "gfs2" "nfs_common" "nfsd" "smbfs_common")
+   a_cve_exists=("afs" "ceph" "cifs" "exfat" "fat" "fscache" "fuse" "gfs2")
    f_module_chk()
    {
       l_out2=""; grep -Pq -- "\b$l_mod_name\b" <<< "${a_cve_exists[*]}" && l_out2=" <- CVE exists!"
       if ! grep -Pq -- '\bblacklist\h+'"$l_mod_name"'\b' <<< "${a_modprope_config[*]}"; then
          a_output2+=("  - Kernel module: \"$l_mod_name\" is not fully disabled $l_out2")
-      elif ! grep -Pq -- '\binstall\h+'"$l_mod_name"'\h+\/bin\/(false|true)\b' <<< "${a_modprope_config[*]}"; then
+      elif ! grep -Pq -- '\binstall\h+'"$l_mod_name"'\h+(\/usr)?\/bin\/(false|true)\b' <<< "${a_modprope_config[*]}"; then
          a_output2+=("  - Kernel module: \"$l_mod_name\" is not fully disabled $l_out2")
       fi
       if lsmod | grep "$l_mod_name" &> /dev/null; then # Check if the module is currently loaded
-         l_output2+=("  - Kernel module: \"$l_mod_name\" is loaded" "")
+         a_output2+=("  - Kernel module: \"$l_mod_name\" is loaded")
       fi
    }
    while IFS= read -r -d $'\0' l_module_dir; do
@@ -44,13 +44,12 @@
    done
 # Output findings
 
-   echo "### Script can be found at ${BASH_SOURCE} ##"
+   [ "${#a_excluded[@]}" -gt 0 ] && printf '%s\n' "" "  -- INFO --" "  The following intentionally skipped" "${a_excluded[@]}"
    if [ "${#a_output2[@]}" -le 0 ]; then
       printf '%s\n' "" "  - No unused filesystem kernel modules are enabled" "${a_output[@]}" ""
    else
       printf '%s\n' "" "-- Audit Result: --" "  ** REVIEW the following **" "${a_output2[@]}"
-      # Changed return value to capture error
+      [ "${#a_output[@]}" -gt 0 ] && printf '%s\n' "" "-- Correctly set: --" "${a_output[@]}" ""
       exit 99
-      #[ "${#a_output[@]}" -gt 0 ] && printf '%s\n' "" "-- Correctly set: --" "${a_output[@]}" ""
    fi
 }

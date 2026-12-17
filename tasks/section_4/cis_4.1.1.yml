@@ -24,17 +24,17 @@
       register: discovered_firewall_pkgs
 
     - name: "4.1.1 | AUDIT | Ensure a single firewall configuration utility is in use | Check enabled"
-      when: discovered_firewall_pkgs.stdout not in [ 0, 1 ]
+      when: discovered_firewall_pkgs.stdout | int > 1
       ansible.builtin.shell: |
         set -o pipefail
-        for svc in ufw nftables iptables; do if [ "$(systemctl is-enabled $svc | grep enabled &> /dev/null)" ]; then fw_enabled=$(( fw_enabled +1 )); fi; done; echo $fw_enabled
+        fw_enabled=0
+        for svc in ufw nftables iptables; do if systemctl is-enabled "$svc" 2>/dev/null | grep -qx enabled; then fw_enabled=$(( fw_enabled + 1 )); fi; done
+        echo "$fw_enabled"
       args:
         executable: "{{ deb12cis_shell_executable }}"
       changed_when: false
       check_mode: false
       register: discovered_enabled_firewalls
-      environment:
-        fw_enabled: '0'
 
     - name: "4.1.1 | AUDIT | Ensure a single firewall configuration utility is in use | Message out warning"
       when:

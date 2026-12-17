@@ -15,10 +15,15 @@
   register: discovered_auditd_syscalls
 
 - name: "POST | AUDIT | Discover if auditd is immutable"
+  when: not system_is_container
   tags: always
-  ansible.builtin.command: grep -c "^-e 2" /etc/audit/rules.d/99_auditd.rules
+  ansible.builtin.shell: |
+    set -o pipefail
+    auditctl -s | grep -c '^enabled 2$'
+  args:
+    executable: "{{ deb12cis_shell_executable }}"
   changed_when: false
-  failed_when: discovered_auditd_immutable_check.rc not in [ 0, 2 ]
+  failed_when: discovered_auditd_immutable_check.rc not in [ 0, 1 ]
   check_mode: false
   register: discovered_auditd_immutable_check
 
@@ -47,12 +52,10 @@
     owner: root
     group: root
     mode: 'u-x,g-wx,o-rwx'
-  register: discovered_audit_rules_updated
   notify:
     - Auditd rules reload
     - Audit immutable fact
     - Restart auditd
-    - Set reboot required
 
 - name: POST | AUDITD | Set up auditd user logging exceptions
   when: deb12cis_allow_auditd_uid_user_exclusions

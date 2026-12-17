@@ -3,23 +3,25 @@
 
 - name: "Adding options for /tmp"
   when: not deb12cis_tmp_svc
-  vars:
-    mount_point: '/tmp'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     src: "{{ prelim_mount_point_fs_and_options[mount_point]['src'] }}"
     state: present
     fstype: "{{ prelim_mount_point_fs_and_options[mount_point]['fs_type'] }}"
     opts: "{{ prelim_mount_point_fs_and_options[mount_point]['options'] | unique | join(',') }}"
+    dump: "{{ prelim_mount_point_fs_and_options[mount_point]['dump'] }}"
+    passno: "{{ prelim_mount_point_fs_and_options[mount_point]['passno'] }}"
+  vars:
+    mount_point: '/tmp'
   listen: "Remount /tmp"
 
 - name: "Remounting /tmp"
   when: not deb12cis_tmp_svc
-  vars:
-    mount_point: '/tmp'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     state: remounted
+  vars:
+    mount_point: '/tmp'
   listen: "Remount /tmp"
 
 - name: "Remounting /tmp systemd"
@@ -33,117 +35,129 @@
   listen: "Remount /tmp"
 
 - name: "Adding options for /dev/shm"
-  vars:
-    mount_point: '/dev/shm'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     src: "{{ prelim_mount_point_fs_and_options[mount_point]['src'] }}"
     state: present
     fstype: "{{ prelim_mount_point_fs_and_options[mount_point]['fs_type'] }}"
     opts: "{{ prelim_mount_point_fs_and_options[mount_point]['options'] | unique | join(',') }}"
+    dump: "{{ prelim_mount_point_fs_and_options[mount_point]['dump'] }}"
+    passno: "{{ prelim_mount_point_fs_and_options[mount_point]['passno'] }}"
+  vars:
+    mount_point: '/dev/shm'
   listen: "Remount /dev/shm"
 
 - name: "Remounting /dev/shm"
-  vars:
-    mount_point: '/dev/shm'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     state: remounted
+  vars:
+    mount_point: '/dev/shm'
   listen: "Remount /dev/shm"
 
 - name: "Adding options for /home"
-  vars:
-    mount_point: '/home'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     src: "{{ prelim_mount_point_fs_and_options[mount_point]['src'] }}"
     state: present
     fstype: "{{ prelim_mount_point_fs_and_options[mount_point]['fs_type'] }}"
     opts: "{{ prelim_mount_point_fs_and_options[mount_point]['options'] | unique | join(',') }}"
+    dump: "{{ prelim_mount_point_fs_and_options[mount_point]['dump'] }}"
+    passno: "{{ prelim_mount_point_fs_and_options[mount_point]['passno'] }}"
+  vars:
+    mount_point: '/home'
   listen: "Remount /home"
 
 - name: "Remounting /home"
-  vars:
-    mount_point: '/home'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     state: remounted
+  vars:
+    mount_point: '/home'
   listen: "Remount /home"
 
 - name: "Adding options for /var"
-  vars:
-    mount_point: '/var'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     src: "{{ prelim_mount_point_fs_and_options[mount_point]['src'] }}"
     state: present
     fstype: "{{ prelim_mount_point_fs_and_options[mount_point]['fs_type'] }}"
     opts: "{{ prelim_mount_point_fs_and_options[mount_point]['options'] | unique | join(',') }}"
+    dump: "{{ prelim_mount_point_fs_and_options[mount_point]['dump'] }}"
+    passno: "{{ prelim_mount_point_fs_and_options[mount_point]['passno'] }}"
+  vars:
+    mount_point: '/var'
   listen: "Remount /var"
 
 - name: "Remounting /var"
-  vars:
-    mount_point: '/var'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     state: remounted
+  vars:
+    mount_point: '/var'
   listen: "Remount /var"
 
 - name: "Adding options for /var/tmp"
-  vars:
-    mount_point: '/var/tmp'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     src: "{{ prelim_mount_point_fs_and_options[mount_point]['src'] }}"
     state: present
     fstype: "{{ prelim_mount_point_fs_and_options[mount_point]['fs_type'] }}"
     opts: "{{ prelim_mount_point_fs_and_options[mount_point]['options'] | unique | join(',') }}"
+    dump: "{{ prelim_mount_point_fs_and_options[mount_point]['dump'] }}"
+    passno: "{{ prelim_mount_point_fs_and_options[mount_point]['passno'] }}"
+  vars:
+    mount_point: '/var/tmp'
   listen: "Remount /var/tmp"
 
 - name: "Remounting /var/tmp"
-  vars:
-    mount_point: '/var/tmp'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     state: remounted
+  vars:
+    mount_point: '/var/tmp'
   listen: "Remount /var/tmp"
 
 - name: "Adding options for /var/log"
-  vars:
-    mount_point: '/var/log'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     src: "{{ prelim_mount_point_fs_and_options[mount_point]['src'] }}"
     state: present
     fstype: "{{ prelim_mount_point_fs_and_options[mount_point]['fs_type'] }}"
     opts: "{{ prelim_mount_point_fs_and_options[mount_point]['options'] | unique | join(',') }}"
+    dump: "{{ prelim_mount_point_fs_and_options[mount_point]['dump'] }}"
+    passno: "{{ prelim_mount_point_fs_and_options[mount_point]['passno'] }}"
+  vars:
+    mount_point: '/var/log'
   listen: "Remount /var/log"
 
 - name: "Remounting /var/log"
-  vars:
-    mount_point: '/var/log'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     state: remounted
+  vars:
+    mount_point: '/var/log'
   listen: "Remount /var/log"
 
 - name: "Adding options for /var/log/audit"
-  vars:
-    mount_point: '/var/log/audit'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     src: "{{ prelim_mount_point_fs_and_options[mount_point]['src'] }}"
     state: present
     fstype: "{{ prelim_mount_point_fs_and_options[mount_point]['fs_type'] }}"
     opts: "{{ prelim_mount_point_fs_and_options[mount_point]['options'] | unique | join(',') }}"
+    dump: "{{ prelim_mount_point_fs_and_options[mount_point]['dump'] }}"
+    passno: "{{ prelim_mount_point_fs_and_options[mount_point]['passno'] }}"
+  vars:
+    mount_point: '/var/log/audit'
   listen: "Remount /var/log/audit"
 
 - name: "Remounting /var/log/audit"
-  vars:
-    mount_point: '/var/log/audit'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     state: remounted
+  vars:
+    mount_point: '/var/log/audit'
   listen: "Remount /var/log/audit"
 
 - name: Update_Initramfs
@@ -158,20 +172,16 @@
   when:
     - deb12cis_flush_ipv4_route
     - not system_is_container
-  ansible.posix.sysctl:
-    name: net.ipv4.route.flush
-    value: '1'
-    sysctl_set: true
-  ignore_errors: true  # noqa ignore-errors
+  ansible.builtin.command: sysctl -w net.ipv4.route.flush=1
+  changed_when: true
 
 - name: Sysctl flush ipv6 route table
   when:
     - deb12cis_flush_ipv6_route
     - not system_is_container
-  ansible.posix.sysctl:
-    name: net.ipv6.route.flush
-    value: '1'
-    sysctl_set: true
+    - prelim_ipv6_kernel.stat.exists | default(true)
+  ansible.builtin.command: sysctl -w net.ipv6.route.flush=1
+  changed_when: true
 
 - name: Iptables persistent
   ansible.builtin.shell: bash -c "iptables-save > /etc/iptables/rules.v4"
@@ -216,15 +226,17 @@
   changed_when: true
 
 - name: Update-grub
+  when: not system_is_container
   ansible.builtin.command: "update-grub"
   changed_when: true
-  ignore_errors: true  # noqa ignore-errors
 
 - name: Reload ufw
+  when: not ansible_check_mode or 'ufw' in ansible_facts['packages']
   community.general.ufw:
     state: reloaded
 
 - name: Restart rsyslog
+  when: not ansible_check_mode or 'rsyslog' in ansible_facts['packages']
   ansible.builtin.systemd:
     name: rsyslog
     state: restarted
@@ -267,17 +279,18 @@
 
 - name: Auditd rules reload
   when:
-    - not discovered_auditd_immutable_check
     - not system_is_container
+    - discovered_auditd_immutable_check.rc | default(1) != 0
   ansible.builtin.command: augenrules --load
   changed_when: true
 
 - name: Audit immutable fact
   when:
-    - discovered_auditd_immutable_check is defined
     - not system_is_container
+    - discovered_auditd_immutable_check.rc | default(1) == 0
   ansible.builtin.debug:
     msg: "Reboot required for auditd to apply new rules as immutable set"
+  changed_when: true
   notify: Set reboot required
 
 - name: Stop auditd process

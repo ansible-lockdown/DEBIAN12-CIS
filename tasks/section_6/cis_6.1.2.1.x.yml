@@ -22,6 +22,7 @@
   when:
     - deb12cis_rule_6_1_2_1_2
     - not deb12cis_system_is_log_server
+    - not ansible_check_mode or 'systemd-journal-remote' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
@@ -46,6 +47,7 @@
   when:
     - not deb12cis_system_is_log_server
     - deb12cis_rule_6_1_2_1_3
+    - not ansible_check_mode or 'systemd-journal-remote' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation
@@ -64,6 +66,7 @@
   when:
     - not deb12cis_system_is_log_server
     - deb12cis_rule_6_1_2_1_4
+    - not ansible_check_mode or 'systemd-journal-remote' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation

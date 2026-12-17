@@ -11,6 +11,7 @@
     - patch
     - rule_6.3.1
     - aide
+    - NIST800-53R5_AU-2
   block:
     - name: "6.3.1 | PATCH | Ensure AIDE is installed"
       when:
@@ -99,9 +100,12 @@
       loop:
         - etc/systemd/system/dailyaidecheck.service
         - etc/systemd/system/dailyaidecheck.timer
+      register: discovered_aide_timer_units
 
     - name: "6.3.2 | PATCH | Ensure filesystem integrity is regularly checked | timer service"
-      when: deb12cis_aide_scan == 'timer'
+      when:
+        - deb12cis_aide_scan == 'timer'
+        - not (ansible_check_mode and discovered_aide_timer_units is changed)
       ansible.builtin.systemd:
         name: "{{ item }}"
         state: started
@@ -111,11 +115,13 @@
         - dailyaidecheck.service
         - dailyaidecheck.timer
 
-- name: "6.3.3 | Ensure cryptographic mechanisms are used to protect the integrity of audit tools"
-  when: deb12cis_rule_6_3_3
+- name: "6.3.3 | PATCH | Ensure cryptographic mechanisms are used to protect the integrity of audit tools"
+  when:
+    - deb12cis_rule_6_3_3
+    - not ansible_check_mode or 'aide' in ansible_facts['packages']
   tags:
-    - level1-server
-    - level1-workstation
+    - level2-server
+    - level2-workstation
     - automated
     - aide
     - file_integrity

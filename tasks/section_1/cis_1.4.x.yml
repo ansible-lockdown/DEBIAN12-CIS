@@ -13,13 +13,14 @@
     - rule_1.4.1
     - NIST800-53R5_AC-3
   block:
-    - name: "1.4.1 | PATCH | Ensure bootloader password is set"
+    - name: "1.4.1 | PATCH | Ensure bootloader password is set | Set grub user"
+      no_log: true
       ansible.builtin.template:
         src: etc/grub.d/00_user.j2
         dest: "{{ deb12cis_grub_user_file }}"
         owner: root
         group: root
-        mode: 'u+x,go-w'
+        mode: 'u+rx,go-rwx'
       notify: Update-grub
 
     - name: "1.4.1 | PATCH | Ensure bootloader password is set | allow unrestricted boot"
@@ -31,7 +32,7 @@
         backrefs: true
       notify: Update-grub
 
-- name: "1.4.2 | PATCH | Ensure access to bootloader config is configured "
+- name: "1.4.2 | PATCH | Ensure access to bootloader config is configured"
   when: deb12cis_rule_1_4_2
   tags:
     - level1-server
@@ -42,12 +43,15 @@
     - rule_1.4.2
     - NIST800-53R5_AC-3
   block:
-    - name: "1.4.2 | PATCH | Ensure access to bootloader config is configured "
+    - name: "1.4.2 | AUDIT | Ensure access to bootloader config is configured | Check grub.cfg"
+      ansible.builtin.stat:
+        path: /boot/grub/grub.cfg
+      register: discovered_grub_cfg
+
+    - name: "1.4.2 | PATCH | Ensure access to bootloader config is configured | Set owner and mode"
+      when: discovered_grub_cfg.stat.exists
       ansible.builtin.file:
         path: /boot/grub/grub.cfg
         owner: root
         group: root
         mode: 'u-x,go-rwx'
-        state: touch
-        modification_time: preserve
-        access_time: preserve
