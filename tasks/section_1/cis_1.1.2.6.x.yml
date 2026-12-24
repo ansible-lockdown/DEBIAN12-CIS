@@ -1,6 +1,6 @@
 ---
 
-- name: "1.1.2.6.1 | PATCH | Ensure separate partition exists for /var/log"
+- name: "1.1.2.6.1 | AUDIT | Ensure separate partition exists for /var/log"
   when: deb12cis_rule_1_1_2_6_1
   tags:
     - level2-server

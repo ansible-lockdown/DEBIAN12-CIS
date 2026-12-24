@@ -28,6 +28,7 @@
   register: discovered_auditd_immutable_check
 
 - name: "POST | AUDITD | Ensure use of privileged commands is collected"
+  when: deb12cis_rule_6_2_3_10
   ansible.builtin.shell: |
     set -o pipefail
     for i in $(df | grep '^/dev' | grep -Ev '(asdfmnop{% if deb12cis_priv_command_excluded_mounts | length > 0 %}|{{ exclude_options }}{% endif %})' | awk '{ print $NF }'); do
@@ -35,23 +36,23 @@
     done
   args:
     executable: "{{ deb12cis_shell_executable }}"
+  vars:
+    exclude_options: "{{ deb12cis_priv_command_excluded_mounts | join('|') }}"
   changed_when: false
   failed_when: discovered_privilege_processes.rc not in [0, 1]
   check_mode: false
   register: discovered_privilege_processes
-  vars:
-    exclude_options: "{{ deb12cis_priv_command_excluded_mounts | join('|') }}"
 
-- name: "POST | AUDITD | Apply auditd template for section 6.2.4.x"
+- name: "POST | AUDITD | Apply auditd template for section 6.2.3.x"
   when: update_audit_template
-  vars:
-    supported_syscalls: "{{ discovered_auditd_syscalls.stdout_lines }}"
   ansible.builtin.template:
     src: audit/99_auditd.rules.j2
     dest: /etc/audit/rules.d/99_auditd.rules
     owner: root
     group: root
     mode: 'u-x,g-wx,o-rwx'
+  vars:
+    supported_syscalls: "{{ discovered_auditd_syscalls.stdout_lines }}"
   notify:
     - Auditd rules reload
     - Audit immutable fact

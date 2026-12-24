@@ -1,6 +1,6 @@
 ---
 
-- name: "5.1.1 | PATCH | Ensure permissions on /etc/ssh/sshd_config are configured"
+- name: "5.1.1 | PATCH | Ensure access to /etc/ssh/sshd_config is configured"
   when: deb12cis_rule_5_1_1
   tags:
     - level1-server
@@ -12,20 +12,20 @@
     - NIST800-53R5_AC-3
     - NIST800-53R5_MP-2
   block:
-    - name: "5.1.1 | PATCH | Ensure permissions on /etc/ssh/sshd_config are configured | sshd_config file"
+    - name: "5.1.1 | PATCH | Ensure access to /etc/ssh/sshd_config is configured | sshd_config file"
       ansible.builtin.file:
         path: /etc/ssh/sshd_config
         owner: root
         group: root
         mode: 'u-x,go-rwx'
 
-    - name: "5.1.1 | AUDIT | Ensure permissions on /etc/ssh/sshd_config are configured | Find sshd_config.d files"
+    - name: "5.1.1 | AUDIT | Ensure access to /etc/ssh/sshd_config is configured | Find sshd_config.d files"
       ansible.builtin.find:
         paths: /etc/ssh/sshd_config.d
         file_type: file
       register: discovered_sshd_config_d_files
 
-    - name: "5.1.1 | PATCH | Ensure permissions on /etc/ssh/sshd_config are configured | sshd_config.d files"
+    - name: "5.1.1 | PATCH | Ensure access to /etc/ssh/sshd_config is configured | sshd_config.d files"
       ansible.builtin.file:
         path: "{{ item.path }}"
         owner: root
@@ -33,7 +33,7 @@
         mode: 'u-x,go-rwx'
       loop: "{{ discovered_sshd_config_d_files.files }}"
 
-- name: "5.1.2 | PATCH | Ensure permissions on SSH private host key files are configured"
+- name: "5.1.2 | PATCH | Ensure access to SSH private host key files is configured"
   when: deb12cis_rule_5_1_2
   tags:
     - level1-server
@@ -45,24 +45,24 @@
     - NIST800-53R5_AC-3
     - NIST800-53R5_MP-2
   block:
-    - name: "5.1.2 | AUDIT | Ensure permissions on SSH private host key files are configured | Find ssh_host private keys"
+    - name: "5.1.2 | AUDIT | Ensure access to SSH private host key files is configured | Find ssh_host private keys"
       ansible.builtin.find:
         paths: /etc/ssh
         patterns: 'ssh_host_*_key'
       register: discovered_ssh_host_priv_keys
 
-    - name: "5.1.2 | PATCH | Ensure permissions on SSH private host key files are configured | Set permissions"
+    - name: "5.1.2 | PATCH | Ensure access to SSH private host key files is configured | Set permissions"
       ansible.builtin.file:
         path: "{{ item.path }}"
         owner: root
         group: root
-        mode: 'o-x,go-rwx'
+        mode: 'u-x,go-rwx'
       with_items:
         - "{{ discovered_ssh_host_priv_keys.files }}"
       loop_control:
         label: "{{ item.path }}"
 
-- name: "5.1.3 | PATCH | Ensure permissions on SSH public host key files are configured"
+- name: "5.1.3 | PATCH | Ensure access to SSH public host key files is configured"
   when: deb12cis_rule_5_1_3
   tags:
     - level1-server
@@ -74,13 +74,13 @@
     - NIST800-53R5_AC-3
     - NIST800-53R5_MP-2
   block:
-    - name: "5.1.3 | AUDIT | Ensure permissions on SSH public host key files are configured | Find ssh_host public keys"
+    - name: "5.1.3 | AUDIT | Ensure access to SSH public host key files is configured | Find ssh_host public keys"
       ansible.builtin.find:
         paths: /etc/ssh
         patterns: 'ssh_host_*_key.pub'
       register: discovered_ssh_host_pub_keys
 
-    - name: "5.1.3 | PATCH | Ensure permissions on SSH public host key files are configured | Set permissions"
+    - name: "5.1.3 | PATCH | Ensure access to SSH public host key files is configured | Set permissions"
       ansible.builtin.file:
         path: "{{ item.path }}"
         owner: root
@@ -107,7 +107,7 @@
       when: "deb12cis_sshd_allow_users | default('') | length > 0 "
       ansible.builtin.lineinfile:
         path: "{{ deb12cis_sshd_config_file }}"
-        regexp: '(?i)^#?AllowUsers\b'
+        regexp: '(?i)^AllowUsers\b'
         line: 'AllowUsers {{ deb12cis_sshd_allow_users }}'
         insertbefore: '(?i)^\s*(Include|Match)\s'
         firstmatch: true
@@ -118,7 +118,7 @@
       when: "deb12cis_sshd_allow_groups | default('') | length > 0"
       ansible.builtin.lineinfile:
         path: "{{ deb12cis_sshd_config_file }}"
-        regexp: '(?i)^#?AllowGroups\b'
+        regexp: '(?i)^AllowGroups\b'
         line: 'AllowGroups {{ deb12cis_sshd_allow_groups }}'
         insertbefore: '(?i)^\s*(Include|Match)\s'
         firstmatch: true
@@ -129,8 +129,8 @@
       when: "deb12cis_sshd_deny_users | default('') | length > 0"
       ansible.builtin.lineinfile:
         path: "{{ deb12cis_sshd_config_file }}"
-        regexp: '(?i)^#?DenyUsers\b'
-        line: 'DenyUsers {{ deb12cis_sshd_deny_users }} '
+        regexp: '(?i)^DenyUsers\b'
+        line: 'DenyUsers {{ deb12cis_sshd_deny_users }}'
         insertbefore: '(?i)^\s*(Include|Match)\s'
         firstmatch: true
         validate: 'sshd -t -f %s'
@@ -140,7 +140,7 @@
       when: "deb12cis_sshd_deny_groups | default('') | length > 0"
       ansible.builtin.lineinfile:
         path: "{{ deb12cis_sshd_config_file }}"
-        regexp: '(?i)^#?DenyGroups\b'
+        regexp: '(?i)^DenyGroups\b'
         line: 'DenyGroups {{ deb12cis_sshd_deny_groups }}'
         insertbefore: '(?i)^\s*(Include|Match)\s'
         firstmatch: true
@@ -158,13 +158,13 @@
     - ssh
     - NIST800-53R5_CM-1
     - NIST800-53R5_CM-2
-    - NIST800-53R5_CM-4
+    - NIST800-53R5_CM-6
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   ansible.builtin.lineinfile:
     path: "{{ deb12cis_sshd_config_file }}"
-    regexp: '(?i)^#?Banner\b'
-    line: Banner /etc/issue.net
+    regexp: '(?i)^Banner\b'
+    line: "Banner {{ deb12cis_sshd_banner_file }}"
     insertbefore: '(?i)^\s*(Include|Match)\s'
     firstmatch: true
     validate: 'sshd -t -f %s'
@@ -182,7 +182,7 @@
     - NIST800-53R5_SC-8
   ansible.builtin.lineinfile:
     path: "{{ deb12cis_sshd_config_file }}"
-    regexp: '(?i)^#?Ciphers\b'
+    regexp: '(?i)^Ciphers\b'
     line: "Ciphers {{ deb12cis_sshd_ciphers }}"
     insertbefore: '(?i)^\s*(Include|Match)\s'
     firstmatch: true
@@ -200,7 +200,7 @@
     - sshd
     - NIST800-53R5_CM-1
     - NIST800-53R5_CM-2
-    - NIST800-53R5_CM-4
+    - NIST800-53R5_CM-6
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   ansible.builtin.lineinfile:
@@ -211,8 +211,8 @@
     firstmatch: true
     validate: 'sshd -t -f %s'
   with_items:
-    - { regexp: '(?i)^#?ClientAliveInterval\b', line: 'ClientAliveInterval {{ deb12cis_sshd_client_alive_interval }}' }
-    - { regexp: '(?i)^#?ClientAliveCountMax\b', line: 'ClientAliveCountMax {{ deb12cis_sshd_client_alive_count_max }}' }
+    - { regexp: '(?i)^ClientAliveInterval\b', line: 'ClientAliveInterval {{ deb12cis_sshd_client_alive_interval }}' }
+    - { regexp: '(?i)^ClientAliveCountMax\b', line: 'ClientAliveCountMax {{ deb12cis_sshd_client_alive_count_max }}' }
   notify: Restart sshd
 
 - name: "5.1.8 | PATCH | Ensure sshd DisableForwarding is enabled"
@@ -227,7 +227,7 @@
     - NIST800-53R5_CM-7
   ansible.builtin.lineinfile:
     path: "{{ deb12cis_sshd_config_file }}"
-    regexp: '(?i)^#?DisableForwarding\b'
+    regexp: '(?i)^DisableForwarding\b'
     line: 'DisableForwarding yes'
     insertbefore: '(?i)^\s*(Include|Match)\s'
     firstmatch: true
@@ -245,12 +245,12 @@
     - ssh
     - NIST800-53R5_CM-1
     - NIST800-53R5_CM-2
-    - NIST800-53R5_CM-4
+    - NIST800-53R5_CM-6
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   ansible.builtin.lineinfile:
     path: "{{ deb12cis_sshd_config_file }}"
-    regexp: '(?i)^#?GSSAPIAuthentication\b'
+    regexp: '(?i)^GSSAPIAuthentication\b'
     line: 'GSSAPIAuthentication no'
     insertbefore: '(?i)^\s*(Include|Match)\s'
     firstmatch: true
@@ -268,12 +268,12 @@
     - ssh
     - NIST800-53R5_CM-1
     - NIST800-53R5_CM-2
-    - NIST800-53R5_CM-4
+    - NIST800-53R5_CM-6
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   ansible.builtin.lineinfile:
     path: "{{ deb12cis_sshd_config_file }}"
-    regexp: '(?i)^#?HostbasedAuthentication\b'
+    regexp: '(?i)^HostbasedAuthentication\b'
     line: 'HostbasedAuthentication no'
     insertbefore: '(?i)^\s*(Include|Match)\s'
     firstmatch: true
@@ -291,12 +291,12 @@
     - ssh
     - NIST800-53R5_CM-1
     - NIST800-53R5_CM-2
-    - NIST800-53R5_CM-4
+    - NIST800-53R5_CM-6
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   ansible.builtin.lineinfile:
     path: "{{ deb12cis_sshd_config_file }}"
-    regexp: '(?i)^#?IgnoreRhosts\b'
+    regexp: '(?i)^IgnoreRhosts\b'
     line: 'IgnoreRhosts yes'
     insertbefore: '(?i)^\s*(Include|Match)\s'
     firstmatch: true
@@ -315,7 +315,7 @@
     - NIST800-53R5_SC-8
   ansible.builtin.lineinfile:
     path: "{{ deb12cis_sshd_config_file }}"
-    regexp: '(?i)^#?KexAlgorithms\b'
+    regexp: '(?i)^KexAlgorithms\b'
     line: "KexAlgorithms {{ deb12cis_sshd_kex_algorithms }}"
     insertbefore: '(?i)^\s*(Include|Match)\s'
     firstmatch: true
@@ -334,7 +334,7 @@
     - NIST800-53R5_CM-6
   ansible.builtin.lineinfile:
     path: "{{ deb12cis_sshd_config_file }}"
-    regexp: '(?i)^#?LoginGraceTime\b'
+    regexp: '(?i)^LoginGraceTime\b'
     line: 'LoginGraceTime {{ deb12cis_sshd_login_grace_time }}'
     insertbefore: '(?i)^\s*(Include|Match)\s'
     firstmatch: true
@@ -355,7 +355,7 @@
     - NIST800-53R5_SI-5
   ansible.builtin.lineinfile:
     path: "{{ deb12cis_sshd_config_file }}"
-    regexp: '(?i)^#?LogLevel\b'
+    regexp: '(?i)^LogLevel\b'
     line: 'LogLevel {{ deb12cis_sshd_log_level }}'
     insertbefore: '(?i)^\s*(Include|Match)\s'
     firstmatch: true
@@ -373,12 +373,12 @@
     - ssh
     - NIST800-53R5_CM-1
     - NIST800-53R5_CM-2
-    - NIST800-53R5_CM-4
+    - NIST800-53R5_CM-6
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   ansible.builtin.lineinfile:
     path: "{{ deb12cis_sshd_config_file }}"
-    regexp: '(?i)^#?MACs\b'
+    regexp: '(?i)^MACs\b'
     line: "MACs {{ deb12cis_sshd_macs }}"
     insertbefore: '(?i)^\s*(Include|Match)\s'
     firstmatch: true
@@ -397,14 +397,14 @@
     - NIST800-53R5_AU-3
   ansible.builtin.lineinfile:
     path: "{{ deb12cis_sshd_config_file }}"
-    regexp: '(?i)^#?MaxAuthTries\b'
+    regexp: '(?i)^MaxAuthTries\b'
     line: 'MaxAuthTries {{ deb12cis_sshd_max_auth_tries }}'
     insertbefore: '(?i)^\s*(Include|Match)\s'
     firstmatch: true
     validate: 'sshd -t -f %s'
   notify: Restart sshd
 
-- name: "5.1.17 | PATCH | Ensure sshd MaxSessions is configured"
+- name: "5.1.17 | PATCH | Ensure sshd MaxStartups is configured"
   when: deb12cis_rule_5_1_17
   tags:
     - level1-server
@@ -415,19 +415,19 @@
     - ssh
     - NIST800-53R5_CM-1
     - NIST800-53R5_CM-2
-    - NIST800-53R5_CM-4
+    - NIST800-53R5_CM-6
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   ansible.builtin.lineinfile:
     path: "{{ deb12cis_sshd_config_file }}"
-    regexp: '(?i)^#?MaxSessions\b'
-    line: 'MaxSessions {{ deb12cis_sshd_max_sessions }}'
+    regexp: '(?i)^MaxStartups\b'
+    line: 'MaxStartups 10:30:60'
     insertbefore: '(?i)^\s*(Include|Match)\s'
     firstmatch: true
     validate: 'sshd -t -f %s'
   notify: Restart sshd
 
-- name: "5.1.18 | PATCH | Ensure sshd MaxStartups is configured"
+- name: "5.1.18 | PATCH | Ensure sshd MaxSessions is configured"
   when: deb12cis_rule_5_1_18
   tags:
     - level1-server
@@ -438,13 +438,13 @@
     - ssh
     - NIST800-53R5_CM-1
     - NIST800-53R5_CM-2
-    - NIST800-53R5_CM-4
+    - NIST800-53R5_CM-6
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   ansible.builtin.lineinfile:
     path: "{{ deb12cis_sshd_config_file }}"
-    regexp: '(?i)^#?MaxStartups\b'
-    line: 'MaxStartups 10:30:60'
+    regexp: '(?i)^MaxSessions\b'
+    line: 'MaxSessions {{ deb12cis_sshd_max_sessions }}'
     insertbefore: '(?i)^\s*(Include|Match)\s'
     firstmatch: true
     validate: 'sshd -t -f %s'
@@ -461,12 +461,12 @@
     - ssh
     - NIST800-53R5_CM-1
     - NIST800-53R5_CM-2
-    - NIST800-53R5_CM-4
+    - NIST800-53R5_CM-6
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   ansible.builtin.lineinfile:
     path: "{{ deb12cis_sshd_config_file }}"
-    regexp: '(?i)^#?PermitEmptyPasswords\b'
+    regexp: '(?i)^PermitEmptyPasswords\b'
     line: 'PermitEmptyPasswords no'
     insertbefore: '(?i)^\s*(Include|Match)\s'
     firstmatch: true
@@ -485,7 +485,7 @@
     - NIST800-53R5_AC-6
   ansible.builtin.lineinfile:
     path: "{{ deb12cis_sshd_config_file }}"
-    regexp: '(?i)^#?PermitRootLogin\b'
+    regexp: '(?i)^PermitRootLogin\b'
     line: 'PermitRootLogin no'
     insertbefore: '(?i)^\s*(Include|Match)\s'
     firstmatch: true
@@ -503,12 +503,12 @@
     - ssh
     - NIST800-53R5_CM-1
     - NIST800-53R5_CM-2
-    - NIST800-53R5_CM-4
+    - NIST800-53R5_CM-6
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   ansible.builtin.lineinfile:
     path: "{{ deb12cis_sshd_config_file }}"
-    regexp: '(?i)^#?PermitUserEnvironment\b'
+    regexp: '(?i)^PermitUserEnvironment\b'
     line: 'PermitUserEnvironment no'
     insertbefore: '(?i)^\s*(Include|Match)\s'
     firstmatch: true
@@ -527,14 +527,105 @@
     - pam
     - NIST800-53R5_CM-1
     - NIST800-53R5_CM-2
-    - NIST800-53R5_CM-4
+    - NIST800-53R5_CM-6
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   ansible.builtin.lineinfile:
     path: "{{ deb12cis_sshd_config_file }}"
-    regexp: '(?i)^#?UsePAM\b'
+    regexp: '(?i)^UsePAM\b'
     line: 'UsePAM yes'
     insertbefore: '(?i)^\s*(Include|Match)\s'
     firstmatch: true
     validate: 'sshd -t -f %s'
   notify: Restart sshd
+
+- name: "5.1.23 | AUDIT | Ensure sshd post-quantum cryptography key exchange algorithms are configured"
+  when: deb12cis_rule_5_1_23
+  tags:
+    - level1-server
+    - level1-workstation
+    - automated
+    - audit
+    - rule_5.1.23
+    - ssh
+    - NIST800-53R5_SC-8
+  vars:
+    warn_control_id: '5.1.23'
+  block:
+    - name: "5.1.23 | AUDIT | Ensure sshd post-quantum cryptography key exchange algorithms are configured | Get OpenSSH server version"
+      ansible.builtin.shell: |
+        set -o pipefail
+        sshd -V 2>&1 | grep -oP 'OpenSSH_\K[0-9]+\.[0-9]+'
+      args:
+        executable: "{{ deb12cis_shell_executable }}"
+      changed_when: false
+      failed_when: discovered_sshd_version.stdout | length == 0
+      check_mode: false
+      register: discovered_sshd_version
+
+    - name: "5.1.23 | AUDIT | Ensure sshd post-quantum cryptography key exchange algorithms are configured | Get running sshd config"
+      ansible.builtin.command: sshd -T
+      changed_when: false
+      failed_when: discovered_sshd_kex_pqc.rc not in [0, 1]
+      check_mode: false
+      register: discovered_sshd_kex_pqc
+
+    - name: "5.1.23 | AUDIT | Ensure sshd post-quantum cryptography key exchange algorithms are configured | Message out warning"
+      when: >-
+        not discovered_sshd_kex_pqc.stdout is search('(?im)^kexalgorithms\s+\S*sntrup761x25519-sha512') or
+        (discovered_sshd_version.stdout is version('9.9', '>=') and not discovered_sshd_kex_pqc.stdout is search('(?im)^kexalgorithms\s+\S*mlkem768x25519-sha256'))
+      ansible.builtin.debug:
+        msg:
+          - "Warning!! sshd KexAlgorithms lacks sntrup761x25519-sha512{{ ' or mlkem768x25519-sha256' if discovered_sshd_version.stdout is version('9.9', '>=') else '' }} (OpenSSH {{ discovered_sshd_version.stdout }})"
+          - "Check deb12cis_sshd_kex_algorithms does not remove the post-quantum algorithms"
+
+    - name: "5.1.23 | AUDIT | Ensure sshd post-quantum cryptography key exchange algorithms are configured | Set warning count"
+      when: >-
+        not discovered_sshd_kex_pqc.stdout is search('(?im)^kexalgorithms\s+\S*sntrup761x25519-sha512') or
+        (discovered_sshd_version.stdout is version('9.9', '>=') and not discovered_sshd_kex_pqc.stdout is search('(?im)^kexalgorithms\s+\S*mlkem768x25519-sha256'))
+      ansible.builtin.import_tasks:
+        file: warning_facts.yml
+
+- name: "5.1.24 | PATCH | Ensure sshd ListenAddress is configured"
+  when: deb12cis_rule_5_1_24
+  tags:
+    - level2-server
+    - level2-workstation
+    - automated
+    - patch
+    - rule_5.1.24
+    - ssh
+    - NIST800-53R5_CM-6
+    - NIST800-53R5_CM-7
+  vars:
+    warn_control_id: '5.1.24'
+  block:
+    - name: "5.1.24 | PATCH | Ensure sshd ListenAddress is configured | Apply if address configured"
+      when: deb12cis_sshd_listen_address | length > 0
+      ansible.builtin.lineinfile:
+        path: "{{ deb12cis_sshd_config_file }}"
+        regexp: '(?i)^ListenAddress\b'
+        line: "ListenAddress {{ deb12cis_sshd_listen_address }}"
+        insertbefore: '(?i)^\s*(Include|Match)\s'
+        firstmatch: true
+        validate: 'sshd -t -f %s'
+      notify: Restart sshd
+
+    - name: "5.1.24 | PATCH | Ensure sshd ListenAddress is configured | Comment out other ListenAddress lines"
+      when: deb12cis_sshd_listen_address | length > 0
+      ansible.builtin.replace:
+        path: "{{ deb12cis_sshd_config_file }}"
+        regexp: '(?i)^([ \t]*ListenAddress[ \t]+(?!{{ deb12cis_sshd_listen_address | regex_escape }}[ \t]*$)\S.*)$'
+        replace: '# \1'
+        validate: 'sshd -t -f %s'
+      notify: Restart sshd
+
+    - name: "5.1.24 | AUDIT | Ensure sshd ListenAddress is configured | Warn if not configured"
+      when: deb12cis_sshd_listen_address | length == 0
+      ansible.builtin.debug:
+        msg: "Warning!! deb12cis_sshd_listen_address is not set. Set it to a private network interface address to comply with 5.1.24"
+
+    - name: "5.1.24 | AUDIT | Ensure sshd ListenAddress is configured | Set warning count"
+      when: deb12cis_sshd_listen_address | length == 0
+      ansible.builtin.import_tasks:
+        file: warning_facts.yml

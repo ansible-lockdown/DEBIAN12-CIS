@@ -26,21 +26,50 @@
 {% set arch_syscalls = syscalls | select("in", supported_syscalls) | list %}
 -a always,exit -F arch=b64 -S {{ arch_syscalls|join(',') }} -k system-locale
 -a always,exit -F arch=b32 -S {{ arch_syscalls|join(',') }} -k system-locale
--w /etc/issue -p wa -k system-locale
--w /etc/issue.net -p wa -k system-locale
--w /etc/hosts -p wa -k system-locale
--w /etc/networks -p wa -k system-locale
--w /etc/network -p wa -k system-locale
--w /etc/netplan -p wa -k system-locale
 {% endif %}
 {% if deb12cis_rule_6_2_3_6 %}
+-w /etc/issue -p wa -k system-locale
+-w /etc/issue.net -p wa -k system-locale
+{% endif %}
+{% if deb12cis_rule_6_2_3_7 %}
+-w /etc/hosts -p wa -k system-locale
+-w /etc/hostname -p wa -k system-locale
+{% endif %}
+{% if deb12cis_rule_6_2_3_8 %}
+-w /etc/network -p wa -k system-locale
+-w /etc/networks -p wa -k system-locale
+{% endif %}
+{% if deb12cis_rule_6_2_3_9 and discovered_netplan_dir.stat is defined and discovered_netplan_dir.stat.exists %}
+-w /etc/netplan -p wa -k system-locale
+{% endif %}
+{% if deb12cis_rule_6_2_3_10 %}
 {% if discovered_privilege_processes is defined %}
 {% for proc in discovered_privilege_processes.stdout_lines -%}
 -a always,exit -F path={{ proc }} -F perm=x -F auid>={{ prelim_min_int_uid }} -F auid!=unset -k privileged
 {% endfor %}
 {% endif %}
 {% endif %}
-{% if deb12cis_rule_6_2_3_7 %}
+{% if deb12cis_rule_6_2_3_11 %}
+-w /etc/group -p wa -k identity
+{% endif %}
+{% if deb12cis_rule_6_2_3_12 %}
+-w /etc/passwd -p wa -k identity
+{% endif %}
+{% if deb12cis_rule_6_2_3_13 %}
+-w /etc/gshadow -p wa -k identity
+-w /etc/shadow -p wa -k identity
+{% endif %}
+{% if deb12cis_rule_6_2_3_14 %}
+-w /etc/security/opasswd -p wa -k identity
+{% endif %}
+{% if deb12cis_rule_6_2_3_15 %}
+-w /etc/nsswitch.conf -p wa -k identity
+{% endif %}
+{% if deb12cis_rule_6_2_3_16 %}
+-w /etc/pam.conf -p wa -k identity
+-w /etc/pam.d -p wa -k identity
+{% endif %}
+{% if deb12cis_rule_6_2_3_17 %}
 {% set syscalls = ["creat","open","openat","truncate","ftruncate"] %}
 {% set arch_syscalls = syscalls | select("in", supported_syscalls) | list %}
 -a always,exit -F arch=b64 -S {{ arch_syscalls|join(',') }} -F exit=-EACCES -F auid>={{ prelim_min_int_uid }} -F auid!=unset -k access
@@ -48,17 +77,7 @@
 -a always,exit -F arch=b32 -S {{ arch_syscalls|join(',') }} -F exit=-EACCES -F auid>={{ prelim_min_int_uid }} -F auid!=unset -k access
 -a always,exit -F arch=b32 -S {{ arch_syscalls|join(',') }} -F exit=-EPERM -F auid>={{ prelim_min_int_uid }} -F auid!=unset -k access
 {% endif %}
-{% if deb12cis_rule_6_2_3_8 %}
--w /etc/group -p wa -k identity
--w /etc/passwd -p wa -k identity
--w /etc/gshadow -p wa -k identity
--w /etc/shadow -p wa -k identity
--w /etc/security/opasswd -p wa -k identity
--w /etc/nsswitch.conf -p wa -k identity
--w /etc/pam.conf -p wa -k identity
--w /etc/pam.d -p wa -k identity
-{% endif %}
-{% if deb12cis_rule_6_2_3_9 %}
+{% if deb12cis_rule_6_2_3_18 %}
 {% set syscalls = ["chmod","fchmod","fchmodat"] %}
 {% set arch_syscalls = syscalls | select("in", supported_syscalls) | list %}
 -a always,exit -F arch=b64 -S {{ arch_syscalls|join(',') }} -F auid>={{ prelim_min_int_uid }} -F auid!=unset -k perm_mod
@@ -78,50 +97,50 @@
 {% set arch_syscalls = syscalls | select("in", supported_syscalls) | list %}
 -a always,exit -F arch=b32 -S {{ arch_syscalls|join(',') }} -F auid>={{ prelim_min_int_uid }} -F auid!=unset -k perm_mod
 {% endif %}
-{% if deb12cis_rule_6_2_3_10 %}
+{% if deb12cis_rule_6_2_3_19 %}
 {% set syscalls = ["mount"] %}
 {% set arch_syscalls = syscalls | select("in", supported_syscalls) | list %}
 -a always,exit -F arch=b64 -S {{ arch_syscalls|join(',') }} -F auid>={{ prelim_min_int_uid }} -F auid!=unset -k mounts
 -a always,exit -F arch=b32 -S {{ arch_syscalls|join(',') }} -F auid>={{ prelim_min_int_uid }} -F auid!=unset -k mounts
 {% endif %}
-{% if deb12cis_rule_6_2_3_11 %}
+{% if deb12cis_rule_6_2_3_20 %}
 -w /var/run/utmp -p wa -k session
 -w /var/log/wtmp -p wa -k session
 -w /var/log/btmp -p wa -k session
 {% endif %}
-{% if deb12cis_rule_6_2_3_12 %}
+{% if deb12cis_rule_6_2_3_21 %}
 -w /var/log/lastlog -p wa -k logins
 -w /var/run/faillock -p wa -k logins
 {% endif %}
-{% if deb12cis_rule_6_2_3_13 %}
+{% if deb12cis_rule_6_2_3_22 %}
 {% set syscalls = ["unlink","unlinkat","rename","renameat"] %}
 {% set arch_syscalls = syscalls | select("in", supported_syscalls) | list %}
 -a always,exit -F arch=b64 -S {{ arch_syscalls|join(',') }} -F auid>={{ prelim_min_int_uid }} -F auid!=unset -k delete
 -a always,exit -F arch=b32 -S {{ arch_syscalls|join(',') }} -F auid>={{ prelim_min_int_uid }} -F auid!=unset -k delete
 {% endif %}
-{% if deb12cis_rule_6_2_3_14 %}
+{% if deb12cis_rule_6_2_3_23 %}
 -w /etc/apparmor/ -p wa -k MAC-policy
 -w /etc/apparmor.d/ -p wa -k MAC-policy
 {% endif %}
-{% if deb12cis_rule_6_2_3_15 %}
+{% if deb12cis_rule_6_2_3_24 %}
 -a always,exit -F path=/usr/bin/chcon -F perm=x -F auid>={{ prelim_min_int_uid }} -F auid!=unset -k perm_chng
 {% endif %}
-{% if deb12cis_rule_6_2_3_16 %}
+{% if deb12cis_rule_6_2_3_25 %}
 -a always,exit -F path=/usr/bin/setfacl -F perm=x -F auid>={{ prelim_min_int_uid }} -F auid!=unset -k perm_chng
 {% endif %}
-{% if deb12cis_rule_6_2_3_17 %}
+{% if deb12cis_rule_6_2_3_26 %}
 -a always,exit -F path=/usr/bin/chacl -F perm=x -F auid>={{ prelim_min_int_uid }} -F auid!=unset -k perm_chng
 {% endif %}
-{% if deb12cis_rule_6_2_3_18 %}
+{% if deb12cis_rule_6_2_3_27 %}
 -a always,exit -F path=/usr/sbin/usermod -F perm=x -F auid>={{ prelim_min_int_uid }} -F auid!=unset -k usermod
 {% endif %}
-{% if deb12cis_rule_6_2_3_19 %}
+{% if deb12cis_rule_6_2_3_28 %}
 -a always,exit -F path=/usr/bin/kmod -F perm=x -F auid>={{ prelim_min_int_uid }} -F auid!=unset -k kernel_modules
 {% set syscalls = ["init_module","finit_module","delete_module"] %}
 {% set arch_syscalls = syscalls | select("in", supported_syscalls) | list %}
 -a always,exit -F arch=b64 -S {{ arch_syscalls|join(',') }} -F auid>={{ prelim_min_int_uid }} -F auid!=unset -k kernel_modules
 {% endif %}
-{% if deb12cis_rule_6_2_3_20 %}
+{% if deb12cis_rule_6_2_3_29 %}
 -e 2
 
 {% endif %}

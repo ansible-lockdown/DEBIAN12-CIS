@@ -1,6 +1,6 @@
 ---
 
-- name: "7.1.1 | PATCH | Ensure permissions on /etc/passwd are configured"
+- name: "7.1.1 | PATCH | Ensure access to /etc/passwd is configured"
   when: deb12cis_rule_7_1_1
   tags:
     - level1-server
@@ -17,7 +17,7 @@
     group: root
     mode: 'u-x,go-wx'
 
-- name: "7.1.2 | PATCH | Ensure permissions on /etc/passwd- are configured"
+- name: "7.1.2 | PATCH | Ensure access to /etc/passwd- is configured"
   when: deb12cis_rule_7_1_2
   tags:
     - level1-server
@@ -33,8 +33,10 @@
     owner: root
     group: root
     mode: 'u-x,go-wx'
+  failed_when: discovered_file_exists_passwd_hyphen.state not in ['file', 'absent']
+  register: discovered_file_exists_passwd_hyphen
 
-- name: "7.1.3 | PATCH | Ensure permissions on /etc/group are configured"
+- name: "7.1.3 | PATCH | Ensure access to /etc/group is configured"
   when: deb12cis_rule_7_1_3
   tags:
     - level1-server
@@ -51,7 +53,7 @@
     group: root
     mode: 'u-x,go-wx'
 
-- name: "7.1.4 | PATCH | Ensure permissions on /etc/group- are configured"
+- name: "7.1.4 | PATCH | Ensure access to /etc/group- is configured"
   when: deb12cis_rule_7_1_4
   tags:
     - level1-server
@@ -67,8 +69,10 @@
     owner: root
     group: root
     mode: 'u-x,go-wx'
+  failed_when: discovered_file_exists_group_hyphen.state not in ['file', 'absent']
+  register: discovered_file_exists_group_hyphen
 
-- name: "7.1.5 | PATCH | Ensure permissions on /etc/shadow are configured"
+- name: "7.1.5 | PATCH | Ensure access to /etc/shadow is configured"
   when: deb12cis_rule_7_1_5
   tags:
     - level1-server
@@ -85,7 +89,7 @@
     group: root
     mode: 'ugo-rwx'
 
-- name: "7.1.6 | PATCH | Ensure permissions on /etc/shadow- are configured"
+- name: "7.1.6 | PATCH | Ensure access to /etc/shadow- is configured"
   when: deb12cis_rule_7_1_6
   tags:
     - level1-server
@@ -101,8 +105,10 @@
     owner: root
     group: root
     mode: 'ugo-rwx'
+  failed_when: discovered_file_exists_shadow_hyphen.state not in ['file', 'absent']
+  register: discovered_file_exists_shadow_hyphen
 
-- name: "7.1.7 | PATCH | Ensure permissions on /etc/gshadow are configured"
+- name: "7.1.7 | PATCH | Ensure access to /etc/gshadow is configured"
   when: deb12cis_rule_7_1_7
   tags:
     - level1-server
@@ -119,7 +125,7 @@
     group: root
     mode: 'ugo-rwx'
 
-- name: "7.1.8 | PATCH | Ensure permissions on /etc/gshadow- are configured"
+- name: "7.1.8 | PATCH | Ensure access to /etc/gshadow- is configured"
   when: deb12cis_rule_7_1_8
   tags:
     - level1-server
@@ -135,8 +141,10 @@
     owner: root
     group: root
     mode: 'ugo-rwx'
+  failed_when: discovered_file_exists_gshadow_hyphen.state not in ['file', 'absent']
+  register: discovered_file_exists_gshadow_hyphen
 
-- name: "7.1.9 | PATCH | Ensure permissions on /etc/shells are configured"
+- name: "7.1.9 | PATCH | Ensure access to /etc/shells is configured"
   when: deb12cis_rule_7_1_9
   tags:
     - level1-server
@@ -153,7 +161,7 @@
     group: root
     mode: 'u-x,go-wx'
 
-- name: "7.1.10 | PATCH | Ensure permissions on /etc/security/opasswd are configured"
+- name: "7.1.10 | PATCH | Ensure access to /etc/security/opasswd is configured"
   when: deb12cis_rule_7_1_10
   tags:
     - level1-server
@@ -191,13 +199,13 @@
     - name: "7.1.11 | AUDIT | Ensure world writable files and directories are secured | Get list of world-writable files and directories without the sticky bit"
       ansible.builtin.shell: |
         set -o pipefail
-        findmnt -Dkerno fstype,target | awk '($1 !~ /^(nfs|proc|cifs|smb|vfat|iso9660|efivarfs|selinuxfs)/ && $2 !~ /^(\/run\/user\/|\/tmp|\/var\/tmp)/){print $2}' | while IFS= read -r l_mount; do
-          find "$l_mount" -xdev \( -path "/run/user/*" -o -path "/proc/*" -o -path "*/containerd/*" -o -path "*/kubelet/pods/*" -o -path "*/kubelet/plugins/*" -o -path "/sys/*" -o -path "/snap/*" \) -prune -o \( -type f -perm -0002 -printf 'f %p\n' \) -o \( -type d -perm -0002 ! -perm -1000 -printf 'd %p\n' \) 2>/dev/null
+        findmnt -Dkerno fstype,target | awk '($1 !~ /^[[:space:]]*(nfs|proc|cifs|smb|vfat|iso9660|efivarfs|selinuxfs|ncpfs)/ && $2 !~ /^(\/run|\/tmp|\/var\/tmp)(\/|$)/){print $2}' | while IFS= read -r l_mount; do
+          find "$l_mount" -mount -xdev \( -path "*/containers/storage/*" -o -path "*/containerd/*" -o -path "*/kubelet/*" -o -path "/sys/*" -o -path "/snap/*" -o -path "/boot/efi/*" \) -prune -o \( -type f -perm -0002 -printf 'f %p\n' \) -o \( -type d -perm -0002 ! -perm -1000 -printf 'd %p\n' \) 2>/dev/null
         done
       args:
         executable: "{{ deb12cis_shell_executable }}"
-      changed_when: false
       failed_when: discovered_worldwriteable_files.rc not in [ 0, 1 ]
+      changed_when: false
       check_mode: false
       register: discovered_worldwriteable_files
 
@@ -240,8 +248,8 @@
       ansible.builtin.shell: |
         set -o pipefail
         find / -maxdepth 0 {{ deb12cis_exclude_unowned_search_path }} {{ deb12cis_exclude_unowned_filesystem_types }} -print >/dev/null || exit 3
-        findmnt -Dkerno fstype,target | awk '($1 !~ /^[[:space:]]*(nfs|proc|smb|vfat|iso9660|efivarfs|selinuxfs)/ && $2 !~ /^\/run\/user\//){print $2}' | while IFS= read -r l_mount; do
-          find "$l_mount" -xdev {{ deb12cis_exclude_unowned_search_path }} \( -type f -o -type d \) \( -nouser -o -nogroup \) {{ deb12cis_exclude_unowned_filesystem_types }} -print 2>/dev/null
+        findmnt -Dkerno fstype,target | awk '($1 !~ /^[[:space:]]*(nfs|proc|cifs|smb|vfat|iso9660|efivarfs|selinuxfs|ncpfs)/ && $2 !~ /^(\/run|\/tmp|\/var\/tmp)(\/|$)/){print $2}' | while IFS= read -r l_mount; do
+          find "$l_mount" -mount -xdev \( -path "*/containers/storage/*" -o -path "*/containerd/*" -o -path "*/kubelet/*" -o -path "/sys/*" -o -path "/snap/*" -o -path "/boot/efi/*" \) -prune -o {{ deb12cis_exclude_unowned_search_path }} \( -type f -o -type d \) \( -nouser -o -nogroup \) {{ deb12cis_exclude_unowned_filesystem_types }} -print 2>/dev/null
         done
       args:
         executable: "{{ deb12cis_shell_executable }}"

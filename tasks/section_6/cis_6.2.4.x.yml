@@ -35,14 +35,9 @@
       check_mode: false
       register: discovered_auditd_logfile
 
-- name: |
-    "6.2.4.1 | PATCH | Ensure audit log files mode is configured"
-    "6.2.4.2 | PATCH | Ensure audit log files owner is configured"
-    "6.2.4.3 | PATCH | Ensure audit log files group owner is configured"
+- name: "6.2.4.1 | PATCH | Ensure the audit log file directory mode is configured"
   when:
-    - deb12cis_rule_6_2_4_1 or
-      deb12cis_rule_6_2_4_2 or
-      deb12cis_rule_6_2_4_3
+    - deb12cis_rule_6_2_4_1
     - discovered_auditd_conf_stat.stat.exists
   tags:
     - level2-server
@@ -51,12 +46,34 @@
     - patch
     - auditd
     - rule_6.2.4.1
+    - NIST800-53R5_AU-3
+  ansible.builtin.file:
+    path: "{{ discovered_auditd_logfile.stdout | dirname }}"
+    state: directory
+    mode: 'g-w,o-rwx'
+
+- name: |
+    "6.2.4.2 | PATCH | Ensure audit log files mode is configured"
+    "6.2.4.3 | PATCH | Ensure audit log files owner is configured"
+    "6.2.4.4 | PATCH | Ensure audit log files group owner is configured"
+  when:
+    - deb12cis_rule_6_2_4_2 or
+      deb12cis_rule_6_2_4_3 or
+      deb12cis_rule_6_2_4_4
+    - discovered_auditd_conf_stat.stat.exists
+  tags:
+    - level2-server
+    - level2-workstation
+    - automated
+    - patch
+    - auditd
     - rule_6.2.4.2
     - rule_6.2.4.3
+    - rule_6.2.4.4
     - NIST800-53R5_AU-3
   block:
-    - name: "6.2.4.3 | PATCH | Ensure audit log files group owner is configured | Set log_group in auditd.conf"
-      when: deb12cis_rule_6_2_4_3
+    - name: "6.2.4.4 | PATCH | Ensure audit log files group owner is configured | Set log_group in auditd.conf"
+      when: deb12cis_rule_6_2_4_4
       ansible.builtin.lineinfile:
         path: /etc/audit/auditd.conf
         regexp: '^\s*#?\s*log_group\s*='
@@ -64,9 +81,9 @@
       notify: Restart auditd
 
     - name: |
-        "6.2.4.1 | AUDIT | Ensure audit log files mode is configured | Find audit log files out of policy"
-        "6.2.4.2 | AUDIT | Ensure audit log files owner is configured | Find audit log files out of policy"
-        "6.2.4.3 | AUDIT | Ensure audit log files group owner is configured | Find audit log files out of policy"
+        "6.2.4.2 | AUDIT | Ensure audit log files mode is configured | Find audit log files out of policy"
+        "6.2.4.3 | AUDIT | Ensure audit log files owner is configured | Find audit log files out of policy"
+        "6.2.4.4 | AUDIT | Ensure audit log files group owner is configured | Find audit log files out of policy"
       ansible.builtin.shell: |
         set -o pipefail
         find "{{ discovered_auditd_logfile.stdout | dirname }}" -not -path "{{ discovered_auditd_logfile.stdout | dirname }}/lost+found/*" -type f \( -perm /0137 -o ! -user root -o \( ! -group root -a ! -group adm \) \) -exec stat -c '%n|%U|%G' {} + 2>/dev/null
@@ -78,34 +95,17 @@
       register: discovered_auditd_logfiles
 
     - name: |
-        "6.2.4.1 | PATCH | Ensure audit log files mode is configured | Set mode"
-        "6.2.4.2 | PATCH | Ensure audit log files owner is configured | Set owner"
-        "6.2.4.3 | PATCH | Ensure audit log files group owner is configured | Set group"
+        "6.2.4.2 | PATCH | Ensure audit log files mode is configured | Set mode"
+        "6.2.4.3 | PATCH | Ensure audit log files owner is configured | Set owner"
+        "6.2.4.4 | PATCH | Ensure audit log files group owner is configured | Set group"
       ansible.builtin.file:
         path: "{{ item.rsplit('|', 2)[0] }}"
-        mode: "{{ 'u-x,g-wx,o-rwx' if deb12cis_rule_6_2_4_1 else omit }}"
-        owner: "{{ 'root' if deb12cis_rule_6_2_4_2 and item.rsplit('|', 2)[1] != 'root' else omit }}"
-        group: "{{ deb12cis_auditd_log_group if deb12cis_rule_6_2_4_3 and item.rsplit('|', 2)[2] not in ['root', 'adm'] else omit }}"
+        mode: "{{ 'u-x,g-wx,o-rwx' if deb12cis_rule_6_2_4_2 else omit }}"
+        owner: "{{ 'root' if deb12cis_rule_6_2_4_3 and item.rsplit('|', 2)[1] != 'root' else omit }}"
+        group: "{{ deb12cis_auditd_log_group if deb12cis_rule_6_2_4_4 and item.rsplit('|', 2)[2] not in ['root', 'adm'] else omit }}"
       failed_when: discovered_auditd_logfile_fix.state | default('failed') not in ['file', 'hard', 'link', 'absent']
       register: discovered_auditd_logfile_fix
       loop: "{{ discovered_auditd_logfiles.stdout_lines | select('search', '[|].*[|]') | list }}"
-
-- name: "6.2.4.4 | PATCH | Ensure the audit log file directory mode is configured"
-  when:
-    - deb12cis_rule_6_2_4_4
-    - discovered_auditd_conf_stat.stat.exists
-  tags:
-    - level2-server
-    - level2-workstation
-    - automated
-    - patch
-    - auditd
-    - rule_6.2.4.4
-    - NIST800-53R5_AU-3
-  ansible.builtin.file:
-    path: "{{ discovered_auditd_logfile.stdout | dirname }}"
-    state: directory
-    mode: 'g-w,o-rwx'
 
 - name: "6.2.4.5/6/7 | AUDIT | Audit conf and rules files | list files"
   when:

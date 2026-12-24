@@ -10,7 +10,12 @@ packer_cache
 delete*
 ignore*
 test_inv
+qa_report.md
 prompt.md
+plan.md
+history.md
+*.pdf
+
 # VSCode
 .vscode
 vagrant

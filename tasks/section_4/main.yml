@@ -1,32 +1,6 @@
 ---
 
-- name: "SECTION | 4.1 | Single firewall"
-  ansible.builtin.import_tasks:
-    file: cis_4.1.1.yml
-
-- name: "SECTION | 4.2.x | Configure UnComplicatedFirewall"
+- name: "SECTION | 4.1.x | Configure Uncomplicated Firewall"
   when: deb12cis_firewall_package == "ufw"
   ansible.builtin.import_tasks:
-    file: cis_4.2.x.yml
-
-- name: "SECTION | 4.3.x | Configure nftables software"
-  when: deb12cis_firewall_package == "nftables"
-  ansible.builtin.import_tasks:
-    file: cis_4.3.x.yml
-
-- name: "SECTION | 4.4.1.x | Configure iptables software"
-  when: deb12cis_firewall_package == "iptables"
-  ansible.builtin.import_tasks:
-    file: cis_4.4.1.x.yml
-
-- name: "SECTION | 4.4.2.x | Configure ipv4 iptables"
-  when: deb12cis_firewall_package == "iptables"
-  ansible.builtin.import_tasks:
-    file: cis_4.4.2.x.yml
-
-- name: "SECTION | 4.4.3.x | Configure ipv6 iptables"
-  when:
-    - deb12cis_firewall_package == "iptables"
-    - deb12cis_ipv6_required
-  ansible.builtin.import_tasks:
-    file: cis_4.4.3.x.yml
+    file: cis_4.1.x.yml

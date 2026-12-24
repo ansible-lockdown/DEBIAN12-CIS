@@ -4,23 +4,36 @@
 
 # IPv6 Network sysctl
 {% if deb12cis_ipv6_required and prelim_ipv6_kernel.stat.exists %}
-{% if deb12cis_rule_3_3_1 and not deb12cis_is_router %}
-# CIS 3.3.1
+{% if deb12cis_rule_3_3_2_1 and not deb12cis_is_router %}
+# CIS 3.3.2.1
 net.ipv6.conf.all.forwarding = 0
 {% endif %}
-{% if deb12cis_rule_3_3_5 %}
-# CIS 3.3.5
+{% if deb12cis_rule_3_3_2_2 and not deb12cis_is_router %}
+# CIS 3.3.2.2
+net.ipv6.conf.default.forwarding = 0
+{% endif %}
+{% if deb12cis_rule_3_3_2_3 and not deb12cis_is_router %}
+# CIS 3.3.2.3
 net.ipv6.conf.all.accept_redirects = 0
+{% endif %}
+{% if deb12cis_rule_3_3_2_4 and not deb12cis_is_router %}
+# CIS 3.3.2.4
 net.ipv6.conf.default.accept_redirects = 0
 {% endif %}
-{% if deb12cis_rule_3_3_8 %}
-# CIS 3.3.8
+{% if deb12cis_rule_3_3_2_5 %}
+# CIS 3.3.2.5
 net.ipv6.conf.all.accept_source_route = 0
+{% endif %}
+{% if deb12cis_rule_3_3_2_6 %}
+# CIS 3.3.2.6
 net.ipv6.conf.default.accept_source_route = 0
 {% endif %}
-{% if deb12cis_rule_3_3_11 %}
-# CIS 3.3.11
+{% if deb12cis_rule_3_3_2_7 %}
+# CIS 3.3.2.7
 net.ipv6.conf.all.accept_ra = 0
+{% endif %}
+{% if deb12cis_rule_3_3_2_8 %}
+# CIS 3.3.2.8
 net.ipv6.conf.default.accept_ra = 0
 {% endif %}
 {% endif %}

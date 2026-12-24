@@ -117,19 +117,34 @@
   vars:
     warn_control_id: '7.2.4'
   block:
-    - name: "7.2.4 | AUDIT | Ensure shadow group is empty | check users in group"
+    - name: "7.2.4 | AUDIT | Ensure shadow group is empty | Get shadow group"
       ansible.builtin.getent:
         database: group
         split: ':'
         key: shadow
+        fail_key: false
 
-    - name: "7.2.4 | AUDIT | Ensure shadow group is empty | check users in group"
-      when: ansible_facts['getent_group']['shadow'][2] | length > 0
+    - name: "7.2.4 | PATCH | Ensure shadow group is empty | Remove all members from the shadow group"
+      when: ansible_facts['getent_group']['shadow'] is not none
+      ansible.builtin.replace:
+        path: /etc/group
+        regexp: '^(shadow:[^:\n]*:[^:\n]*:)([^:\n]+)$'
+        replace: '\1'
+
+    - name: "7.2.4 | AUDIT | Ensure shadow group is empty | Get users with shadow as primary group"
+      when: ansible_facts['getent_group']['shadow'] is not none
+      ansible.builtin.set_fact:
+        discovered_shadow_primary_users: "{{ prelim_captured_passwd_data | selectattr('gid', 'equalto', ansible_facts['getent_group']['shadow'][1] | int) | map(attribute='id') | list }}"
+
+    - name: "7.2.4 | AUDIT | Ensure shadow group is empty | Warn on users with shadow as primary group"
+      when: discovered_shadow_primary_users | default([]) | length > 0
       ansible.builtin.debug:
-        msg: "Warning!! - You have users in the shadow group"
+        msg:
+          - "Warning!! - The users below have the shadow group as their primary group, please change it with usermod -g <group> <user>"
+          - "{{ discovered_shadow_primary_users }}"
 
-    - name: "7.2.4 | AUDIT | Ensure shadow group is empty | check users in group"
-      when: ansible_facts['getent_group']['shadow'][2] | length > 0
+    - name: "7.2.4 | WARNING | Ensure shadow group is empty | warn_count"
+      when: discovered_shadow_primary_users | default([]) | length > 0
       ansible.builtin.import_tasks:
         file: warning_facts.yml
 
@@ -290,6 +305,7 @@
     - patch
     - users
     - rule_7.2.9
+    - NIST800-53R5_CM-6
   block:
     - name: "7.2.9 | PATCH | Ensure local interactive user home directories are configured | Create dir if absent" # noqa risky-file-permissions
       when: item.id in prelim_interactive_users | default([]) | map(attribute='username') | list
