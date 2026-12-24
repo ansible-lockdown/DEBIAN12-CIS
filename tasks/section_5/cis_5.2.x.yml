@@ -73,7 +73,7 @@
     line: Defaults logfile="{{ deb12cis_sudolog_location }}"
     validate: '/usr/sbin/visudo -cf %s'
 
-- name: "5.2.4 | PATCH | Ensure users must provide password for privilege escalation"
+- name: "5.2.4 | PATCH | Ensure users must provide password for escalation"
   when:
     - deb12cis_rule_5_2_4
     - not ansible_check_mode or deb12cis_sudo_package in ansible_facts['packages']
@@ -86,23 +86,23 @@
     - rule_5.2.4
     - NIST800-53R5_AC-6
   block:
-    - name: "5.2.4 | AUDIT | Ensure users must provide password for privilege escalation | Discover accounts with NOPASSWD"
+    - name: "5.2.4 | AUDIT | Ensure users must provide password for escalation | Discover accounts with NOPASSWD"
       ansible.builtin.shell: |
         set -o pipefail
-        grep -Ei '(nopasswd)' /etc/sudoers /etc/sudoers.d/* | cut -d':' -f1
+        grep -Ei '(nopasswd)' /etc/sudoers /etc/sudoers.d/* | cut -d':' -f1 | sort -u
       args:
         executable: "{{ deb12cis_shell_executable }}"
       become: true
       changed_when: false
-      failed_when: false
+      failed_when: discovered_sudo_nopasswd.rc not in [ 0, 1 ]
       check_mode: false
       register: discovered_sudo_nopasswd
 
-    - name: "5.2.4 | PATCH | Ensure users must provide password for privilege escalation"
+    - name: "5.2.4 | PATCH | Ensure users must provide password for escalation"
       when: discovered_sudo_nopasswd.stdout | length > 0
       ansible.builtin.replace:
         path: "{{ item }}"
-        regexp: '^((?!{{ (["#"] + (deb12cis_sudoers_exclude_nopasswd_list | map("regex_escape") | list)) | join("|") }}).*)NOPASSWD(.*)'
+        regexp: '^((?!#{% if deb12cis_sudoers_exclude_nopasswd_list | length > 0 %}|(?:{{ deb12cis_sudoers_exclude_nopasswd_list | map("regex_escape") | join("|") }})(?:[ \t]|$){% endif %}).*)NOPASSWD(.*)'
         replace: '\1PASSWD\2'
         validate: '/usr/sbin/visudo -cf %s'
       loop: "{{ discovered_sudo_nopasswd.stdout_lines }}"
@@ -123,12 +123,12 @@
     - name: "5.2.5 | AUDIT | Ensure re-authentication for privilege escalation is not disabled globally"
       ansible.builtin.shell: |
         set -o pipefail
-        grep -Ei '(!authenticate)' /etc/sudoers /etc/sudoers.d/* | cut -d':' -f1
+        grep -Ei '(!authenticate)' /etc/sudoers /etc/sudoers.d/* | cut -d':' -f1 | sort -u
       args:
         executable: "{{ deb12cis_shell_executable }}"
       become: true
       changed_when: false
-      failed_when: false
+      failed_when: discovered_sudo_reauthenticate.rc not in [ 0, 1 ]
       check_mode: false
       register: discovered_sudo_reauthenticate
 
@@ -141,7 +141,7 @@
         validate: '/usr/sbin/visudo -cf %s'
       loop: "{{ discovered_sudo_reauthenticate.stdout_lines }}"
 
-- name: "5.2.6 | PATCH | Ensure sudo authentication timeout is configured correctly"
+- name: "5.2.6 | PATCH | Ensure sudo timestamp_timeout is configured"
   when:
     - deb12cis_rule_5_2_6
     - not ansible_check_mode or deb12cis_sudo_package in ansible_facts['packages']
@@ -154,18 +154,18 @@
     - rule_5.2.6
     - NIST800-53R5_AC-6
   block:
-    - name: "5.2.6 | AUDIT | Ensure sudo authentication timeout is configured correctly | Get files with timeout set"
+    - name: "5.2.6 | AUDIT | Ensure sudo timestamp_timeout is configured | Get files with timeout set"
       ansible.builtin.shell: |
         set -o pipefail
         grep -isE '^\s*Defaults.*timestamp_timeout' /etc/sudoers /etc/sudoers.d/* | cut -d":" -f1 | sort -u
       args:
         executable: "{{ deb12cis_shell_executable }}"
       changed_when: false
-      failed_when: false
+      failed_when: discovered_sudo_timeout_files.rc not in [ 0, 1 ]
       check_mode: false
       register: discovered_sudo_timeout_files
 
-    - name: "5.2.6 | PATCH | Ensure sudo authentication timeout is configured correctly | Set value if no results"
+    - name: "5.2.6 | PATCH | Ensure sudo timestamp_timeout is configured | Set value if no results"
       when: discovered_sudo_timeout_files.stdout | length == 0
       ansible.builtin.lineinfile:
         path: /etc/sudoers
@@ -173,11 +173,11 @@
         line: "Defaults timestamp_timeout={{ deb12cis_sudo_timestamp_timeout }}"
         validate: '/usr/sbin/visudo -cf %s'
 
-    - name: "5.2.6 | PATCH | Ensure sudo authentication timeout is configured correctly | Set value if has results"
+    - name: "5.2.6 | PATCH | Ensure sudo timestamp_timeout is configured | Set value if has results"
       when: discovered_sudo_timeout_files.stdout | length > 0
       ansible.builtin.replace:
         path: "{{ item }}"
-        regexp: 'timestamp_timeout\s*=\s*-?\d+(\.\d+)?'
+        regexp: 'timestamp_timeout\s*=\s*(-[0-9.]+|0*(1[6-9]|[2-9][0-9]|[1-9][0-9]{2,})(\.[0-9]+)?)\b'
         replace: "timestamp_timeout={{ deb12cis_sudo_timestamp_timeout }}"
         validate: '/usr/sbin/visudo -cf %s'
       loop: "{{ discovered_sudo_timeout_files.stdout_lines }}"

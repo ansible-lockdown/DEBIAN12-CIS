@@ -25,8 +25,9 @@
     name: cron
     state: started
     enabled: true
+    masked: false
 
-- name: "2.4.1.2 | PATCH | Ensure permissions on /etc/crontab are configured"
+- name: "2.4.1.2 | PATCH | Ensure access to /etc/crontab is configured"
   when: deb12cis_rule_2_4_1_2
   tags:
     - level1-server
@@ -43,7 +44,7 @@
     group: root
     mode: 'u-x,go-rwx'
 
-- name: "2.4.1.3 | PATCH | Ensure permissions on /etc/cron.hourly are configured"
+- name: "2.4.1.3 | PATCH | Ensure access to /etc/cron.hourly is configured"
   when: deb12cis_rule_2_4_1_3
   tags:
     - level1-server
@@ -60,7 +61,7 @@
     group: root
     mode: 'u+x,go-rwx'
 
-- name: "2.4.1.4 | PATCH | Ensure permissions on /etc/cron.daily are configured"
+- name: "2.4.1.4 | PATCH | Ensure access to /etc/cron.daily is configured"
   when: deb12cis_rule_2_4_1_4
   tags:
     - level1-server
@@ -77,7 +78,7 @@
     group: root
     mode: 'u+x,go-rwx'
 
-- name: "2.4.1.5 | PATCH | Ensure permissions on /etc/cron.weekly are configured"
+- name: "2.4.1.5 | PATCH | Ensure access to /etc/cron.weekly is configured"
   when: deb12cis_rule_2_4_1_5
   tags:
     - level1-server
@@ -94,7 +95,7 @@
     group: root
     mode: 'u+x,go-rwx'
 
-- name: "2.4.1.6 | PATCH | Ensure permissions on /etc/cron.monthly are configured"
+- name: "2.4.1.6 | PATCH | Ensure access to /etc/cron.monthly is configured"
   when: deb12cis_rule_2_4_1_6
   tags:
     - level1-server
@@ -111,7 +112,7 @@
     group: root
     mode: 'u+x,go-rwx'
 
-- name: "2.4.1.7 | PATCH | Ensure permissions on /etc/cron.d are configured"
+- name: "2.4.1.7 | PATCH | Ensure access to /etc/cron.yearly is configured"
   when: deb12cis_rule_2_4_1_7
   tags:
     - level1-server
@@ -123,12 +124,12 @@
     - NIST800-53R5_AC-3
     - NIST800-53R5_MP-2
   ansible.builtin.file:
-    path: /etc/cron.d
+    path: /etc/cron.yearly
     owner: root
     group: root
     mode: 'u+x,go-rwx'
 
-- name: "2.4.1.8 | PATCH | Ensure crontab is restricted to authorized users"
+- name: "2.4.1.8 | PATCH | Ensure access to /etc/cron.d is configured"
   when: deb12cis_rule_2_4_1_8
   tags:
     - level1-server
@@ -139,34 +140,42 @@
     - cron
     - NIST800-53R5_AC-3
     - NIST800-53R5_MP-2
+  ansible.builtin.file:
+    path: /etc/cron.d
+    owner: root
+    group: root
+    mode: 'u+x,go-rwx'
+
+- name: "2.4.1.9 | PATCH | Ensure access to crontab is configured"
+  when: deb12cis_rule_2_4_1_9
+  tags:
+    - level1-server
+    - level1-workstation
+    - automated
+    - patch
+    - rule_2.4.1.9
+    - cron
+    - NIST800-53R5_AC-3
+    - NIST800-53R5_MP-2
   block:
-    - name: "2.4.1.8 | PATCH | Ensure crontab is restricted to authorized users | Remove cron.deny"
+    - name: "2.4.1.9 | PATCH | Ensure access to crontab is configured | Remove cron.deny"
       ansible.builtin.file:
         path: /etc/cron.deny
         state: absent
 
-    - name: "2.4.1.8 | PATCH | Ensure crontab is restricted to authorized users | Check for cron.allow"
-      ansible.builtin.stat:
-        path: /etc/cron.allow
-      register: discovered_cron_allow_status
+    - name: "2.4.1.9 | AUDIT | Ensure access to crontab is configured | Check for crontab group"
+      ansible.builtin.command: getent group crontab
+      changed_when: false
+      failed_when: discovered_crontab_group.rc not in [ 0, 2 ]
+      check_mode: false
+      register: discovered_crontab_group
 
-    - name: "2.4.1.8 | AUDIT | Ensure crontab is restricted to authorized users | Check for the crontab group"
-      ansible.builtin.getent:
-        database: group
-
-    - name: "2.4.1.8 | PATCH | Ensure crontab is restricted to authorized users | Create cron.allow if it does not exist"
-      when: not discovered_cron_allow_status.stat.exists
+    - name: "2.4.1.9 | PATCH | Ensure access to crontab is configured | Set cron.allow"
       ansible.builtin.file:
         path: /etc/cron.allow
         owner: root
-        group: "{{ 'crontab' if 'crontab' in ansible_facts['getent_group'] else 'root' }}"
+        group: "{{ (discovered_crontab_group.rc == 0) | ternary('crontab', 'root') }}"
         mode: 'u-x,g-wx,o-rwx'
         state: touch
-
-    - name: "2.4.1.8 | PATCH | Ensure crontab is restricted to authorized users | Update cron.allow if exists"
-      when: discovered_cron_allow_status.stat.exists
-      ansible.builtin.file:
-        path: /etc/cron.allow
-        owner: root
-        group: "{{ 'crontab' if 'crontab' in ansible_facts['getent_group'] else 'root' }}"
-        mode: 'u-x,g-wx,o-rwx'
+        modification_time: preserve
+        access_time: preserve

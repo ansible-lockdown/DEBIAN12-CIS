@@ -3,12 +3,37 @@
 ## YOUR CHANGES WILL BE LOST!
 
 {% if deb12cis_rule_1_5_1 %}
-# Adress space randomise
+# Protected hardlinks
 # CIS 1.5.1
-kernel.randomize_va_space = 2
+fs.protected_hardlinks = 1
 {% endif %}
 {% if deb12cis_rule_1_5_2 %}
-# Ptrace scope
+# Protected symlinks
 # CIS 1.5.2
-kernel.yama.ptrace_scope = 1
+fs.protected_symlinks = 1
+{% endif %}
+{% if deb12cis_rule_1_5_3 %}
+# Ptrace scope
+# CIS 1.5.3
+kernel.yama.ptrace_scope = {{ discovered_ptrace_scope_running.stdout | default('') if discovered_ptrace_scope_running.stdout | default('') in ['1', '2', '3'] else '1' }}
+{% endif %}
+{% if deb12cis_rule_1_5_4 %}
+# Restrict core dumps of setuid programs
+# CIS 1.5.4
+fs.suid_dumpable = 0
+{% endif %}
+{% if deb12cis_rule_1_5_5 %}
+# Restrict dmesg to privileged users
+# CIS 1.5.5
+kernel.dmesg_restrict = 1
+{% endif %}
+{% if deb12cis_rule_1_5_8 %}
+# Restrict exposure of kernel addresses
+# CIS 1.5.8
+kernel.kptr_restrict = {{ discovered_kptr_restrict_running.stdout | default('') if discovered_kptr_restrict_running.stdout | default('') in ['1', '2'] else '1' }}
+{% endif %}
+{% if deb12cis_rule_1_5_9 %}
+# Address space layout randomisation
+# CIS 1.5.9
+kernel.randomize_va_space = 2
 {% endif %}

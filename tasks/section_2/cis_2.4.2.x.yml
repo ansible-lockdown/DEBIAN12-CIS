@@ -1,6 +1,6 @@
 ---
 
-- name: "2.4.2.1 | PATCH | Ensure at is restricted to authorized users"
+- name: "2.4.2.1 | PATCH | Ensure access to at is configured"
   when: deb12cis_rule_2_4_2_1
   tags:
     - level1-server
@@ -12,29 +12,33 @@
     - NIST800-53R5_AC-3
     - NIST800-53R5_MP-2
   block:
-    - name: "2.4.2.1 | PATCH | Ensure at is restricted to authorized users | Remove at.deny"
+    - name: "2.4.2.1 | PATCH | Ensure access to at is configured | Remove at.deny"
       ansible.builtin.file:
         path: /etc/at.deny
         state: absent
 
-    - name: "2.4.2.1 | PATCH | Ensure at is restricted to authorized users | Check for at.allow"
+    - name: "2.4.2.1 | AUDIT | Ensure access to at is configured | Check for the daemon group"
+      ansible.builtin.getent:
+        database: group
+
+    - name: "2.4.2.1 | PATCH | Ensure access to at is configured | Check for at.allow"
       ansible.builtin.stat:
         path: /etc/at.allow
       register: discovered_at_allow_status
 
-    - name: "2.4.2.1 | PATCH | Ensure at is restricted to authorized users"
+    - name: "2.4.2.1 | PATCH | Ensure access to at is configured | Create at.allow if it does not exist"
       when: not discovered_at_allow_status.stat.exists
       ansible.builtin.file:
         path: /etc/at.allow
         owner: root
-        group: root
+        group: "{{ 'daemon' if 'daemon' in ansible_facts['getent_group'] else 'root' }}"
         mode: 'u-x,g-wx,o-rwx'
         state: touch
 
-    - name: "2.4.2.1 | PATCH | Ensure at is restricted to authorized users | update at.allow if exists"
+    - name: "2.4.2.1 | PATCH | Ensure access to at is configured | update at.allow if exists"
       when: discovered_at_allow_status.stat.exists
       ansible.builtin.file:
         path: /etc/at.allow
         owner: root
-        group: root
+        group: "{{ 'daemon' if 'daemon' in ansible_facts['getent_group'] else 'root' }}"
         mode: 'u-x,g-wx,o-rwx'

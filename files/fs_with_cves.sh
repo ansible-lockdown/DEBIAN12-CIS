@@ -1,55 +1,38 @@
 #! /usr/bin/env bash
 
-# CIS Debian 12 Benchmark v1.1.0 1.1.1.10 audit script
+# CIS Debian 12 Benchmark v2.0.0 1.1.1.11 audit script
 # exit 99 when a module needs review
 
 {
-   a_output=(); a_output2=(); a_modprope_config=(); a_excluded=(); a_available_modules=()
-   a_ignore=("xfs" "vfat" "ext2" "ext3" "ext4")
-   a_cve_exists=("afs" "ceph" "cifs" "exfat" "fat" "fscache" "fuse" "gfs2")
-   f_module_chk()
-   {
-      l_out2=""; grep -Pq -- "\b$l_mod_name\b" <<< "${a_cve_exists[*]}" && l_out2=" <- CVE exists!"
-      if ! grep -Pq -- '\bblacklist\h+'"$l_mod_name"'\b' <<< "${a_modprope_config[*]}"; then
-         a_output2+=("  - Kernel module: \"$l_mod_name\" is not fully disabled $l_out2")
-      elif ! grep -Pq -- '\binstall\h+'"$l_mod_name"'\h+(\/usr)?\/bin\/(false|true)\b' <<< "${a_modprope_config[*]}"; then
-         a_output2+=("  - Kernel module: \"$l_mod_name\" is not fully disabled $l_out2")
-      fi
-      if lsmod | grep "$l_mod_name" &> /dev/null; then # Check if the module is currently loaded
-         a_output2+=("  - Kernel module: \"$l_mod_name\" is loaded")
-      fi
-   }
+   a_output=() a_module=() a_output2=() a_output3=()
+   l_search="$(readlink -e /usr/lib/modules/ || readlink -e /lib/modules/)"
+   IFS=$'\n' read -r -d '' -a a_mounted < <(findmnt -Dkerno fstype | sort -u && printf '\0')
+   IFS=$'\n' read -r -d '' -a a_lsmod < <(lsmod | awk '{print $1}' && printf '\0')
+   IFS=$'\n' read -r -d '' -a a_showconfig < <(modprobe --showconfig | grep -Pi -- '^\h*(blacklist|install)\h+' && printf '\0')
    while IFS= read -r -d $'\0' l_module_dir; do
-      a_available_modules+=("$(basename "$l_module_dir")")
-   done < <(find "$(readlink -f /lib/modules/"$(uname -r)"/kernel/fs)" -mindepth 1 -maxdepth 1 -type d ! -empty -print0)
-   while IFS= read -r l_exclude; do
-      if grep -Pq -- "\b$l_exclude\b" <<< "${a_cve_exists[*]}"; then
-         a_output2+=("  - ** WARNING: kernel module: \"$l_exclude\" has a CVE and is currently mounted! **")
-      elif
-         grep -Pq -- "\b$l_exclude\b" <<< "${a_available_modules[*]}"; then
-         a_output+=("  - Kernel module: \"$l_exclude\" is currently mounted - do NOT unload or disable")
+      if [ ! "$(basename "$l_module_dir")" = "nls" ]; then
+         while IFS= read -r -d $'\0' l_module_file; do
+            l_mname="$(basename "$l_module_file" | cut -d'.' -f1)"
+            if [ -f "$l_module_file" ] && ! grep -Psiq -- '\b'"$l_mname"'\b' <<< "${a_module[*]}"; then
+               a_module+=("$l_mname")
+            fi
+         done < <(find -L "$l_module_dir" -mindepth 1 -maxdepth 1 -type f -print0)
       fi
-      ! grep -Pq -- "\b$l_exclude\b" <<< "${a_ignore[*]}" && a_ignore+=("$l_exclude")
-   done < <(findmnt -knD | awk '{print $2}' | sort -u)
-   while IFS= read -r l_config; do
-      a_modprope_config+=("$l_config")
-   done < <(modprobe --showconfig | grep -P '^\h*(blacklist|install)')
-   for l_mod_name in "${a_available_modules[@]}"; do # Iterate over all filesystem modules
-      [[ "$l_mod_name" =~ overlay ]] && l_mod_name="${l_mod_name::-2}"
-      if grep -Pq -- "\b$l_mod_name\b" <<< "${a_ignore[*]}"; then
-         a_excluded+=(" - Kernel module: \"$l_mod_name\"")
-      else
-         f_module_chk
+   done < <(find "$l_search"/**/kernel/fs/ -mindepth 1 -maxdepth 1 -type d ! -empty -print0)
+   for l_module in "${a_module[@]}"; do
+      if grep -Psoiq -- '\b'"$l_module"'\b' <<< "${a_mounted[*]}"; then
+         a_output+=(" - \"$l_module\"")
+      elif grep -Psoiq -- '\b'"$l_module"'\b' <<< "${a_lsmod[*]}"; then
+         a_output2+=(" - \"$l_module\"")
+      elif ! grep -Psioq -- '\binstall\h+'"${l_module//-/_}"'\h+\H+\b' <<< "${a_showconfig[*]}" || \
+         ! grep -Psioq -- '\bblacklist\h+'"${l_module//-/_}"'\b' <<< "${a_showconfig[*]}"; then
+         a_output3+=(" - \"$l_module\"")
       fi
    done
-# Output findings
-
-   [ "${#a_excluded[@]}" -gt 0 ] && printf '%s\n' "" "  -- INFO --" "  The following intentionally skipped" "${a_excluded[@]}"
-   if [ "${#a_output2[@]}" -le 0 ]; then
-      printf '%s\n' "" "  - No unused filesystem kernel modules are enabled" "${a_output[@]}" ""
-   else
-      printf '%s\n' "" "-- Audit Result: --" "  ** REVIEW the following **" "${a_output2[@]}"
-      [ "${#a_output[@]}" -gt 0 ] && printf '%s\n' "" "-- Correctly set: --" "${a_output[@]}" ""
+   [ "${#a_output[@]}" -gt 0 ] && printf '%s\n' "" "- There are \"${#a_output[@]}\" kernel modules currently mounted:" "${a_output[@]}"
+   [ "${#a_output2[@]}" -gt 0 ] && printf '%s\n' "" "- There are \"${#a_output2[@]}\" kernel modules currently loaded:" "${a_output2[@]}"
+   [ "${#a_output3[@]}" -gt 0 ] && printf '%s\n' "" "- There are \"${#a_output3[@]}\" Kernel modules currently loadable:" "${a_output3[@]}"
+   if [ "${#a_output2[@]}" -gt 0 ] || [ "${#a_output3[@]}" -gt 0 ]; then
       exit 99
    fi
 }

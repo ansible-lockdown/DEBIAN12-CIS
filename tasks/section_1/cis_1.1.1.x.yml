@@ -220,7 +220,7 @@
       ansible.builtin.set_fact:
         change_requires_reboot: true
 
-- name: "1.1.1.6 | PATCH | Ensure overlayfs kernel module is not available"
+- name: "1.1.1.6 | PATCH | Ensure overlay kernel module is not available"
   when: deb12cis_rule_1_1_1_6
   tags:
     - level2-server
@@ -231,7 +231,7 @@
     - overlayfs
     - NIST800-53R5_CM-7
   block:
-    - name: "1.1.1.6 | PATCH | Ensure overlayfs kernel module is not available | Edit modprobe config"
+    - name: "1.1.1.6 | PATCH | Ensure overlay kernel module is not available | Edit modprobe config"
       ansible.builtin.lineinfile:
         path: /etc/modprobe.d/CIS.conf
         regexp: "^(#)?install overlay(fs)?(\\s|$)"
@@ -239,7 +239,7 @@
         create: true
         mode: 'u-x,go-rwx'
 
-    - name: "1.1.1.6 | PATCH | Ensure overlayfs kernel module is not available | blacklist"
+    - name: "1.1.1.6 | PATCH | Ensure overlay kernel module is not available | blacklist"
       ansible.builtin.lineinfile:
         path: /etc/modprobe.d/blacklist.conf
         regexp: "^(#)?blacklist overlay(fs)?(\\s|$)"
@@ -247,20 +247,20 @@
         create: true
         mode: 'u-x,go-rwx'
 
-    - name: "1.1.1.6 | PATCH | Ensure overlayfs kernel module is not available | Disable overlayfs"
+    - name: "1.1.1.6 | PATCH | Ensure overlay kernel module is not available | Disable overlayfs"
       when: not system_is_container
       community.general.modprobe:
         name: overlay
         state: absent
       failed_when:
-        - discovered_overlayfs_unload.rc | default(0) != 0
-        - discovered_overlayfs_unload.stderr | default('') is not search('in use|builtin')
-      register: discovered_overlayfs_unload
+        - discovered_overlay_unload.rc | default(0) != 0
+        - discovered_overlay_unload.stderr | default('') is not search('in use|builtin')
+      register: discovered_overlay_unload
 
-    - name: "1.1.1.6 | PATCH | Ensure overlayfs kernel module is not available | Reboot required while overlayfs is in use"
+    - name: "1.1.1.6 | PATCH | Ensure overlay kernel module is not available | Reboot required while overlay is in use"
       when:
         - not system_is_container
-        - discovered_overlayfs_unload.stderr | default('') is search('in use')
+        - discovered_overlay_unload.stderr | default('') is search('in use')
       ansible.builtin.set_fact:
         change_requires_reboot: true
 
@@ -297,7 +297,7 @@
       check_mode: false
       register: discovered_snap_pkg_mgr
 
-    - name: "1.1.1.7 | PATCH | Ensure squashfs kernel module is not available | if not using snap"
+    - name: "1.1.1.7 | PATCH | Ensure squashfs kernel module is not available"
       when:
         - discovered_squashfs_builtin.rc != 0
         - discovered_snap_pkg_mgr.rc != 0
@@ -379,7 +379,7 @@
       ansible.builtin.set_fact:
         change_requires_reboot: true
 
-- name: "1.1.1.9 | PATCH | Ensure usb-storage kernel module is not available"
+- name: "1.1.1.9 | PATCH | Ensure firewire-core kernel module is not available"
   when: deb12cis_rule_1_1_1_9
   tags:
     - level1-server
@@ -387,15 +387,60 @@
     - automated
     - patch
     - rule_1.1.1.9
+    - firewire-core
+    - NIST800-53R5_CM-7
+  block:
+    - name: "1.1.1.9 | PATCH | Ensure firewire-core kernel module is not available | Edit modprobe config"
+      ansible.builtin.lineinfile:
+        path: /etc/modprobe.d/CIS.conf
+        regexp: "^(#)?install firewire-core(\\s|$)"
+        line: "install firewire-core /bin/true"
+        create: true
+        mode: 'u-x,go-rwx'
+
+    - name: "1.1.1.9 | PATCH | Ensure firewire-core kernel module is not available | blacklist"
+      ansible.builtin.lineinfile:
+        path: /etc/modprobe.d/blacklist.conf
+        regexp: "^(#)?blacklist firewire-core(\\s|$)"
+        line: "blacklist firewire-core"
+        create: true
+        mode: 'u-x,go-rwx'
+
+    - name: "1.1.1.9 | PATCH | Ensure firewire-core kernel module is not available | Disable firewire-core"
+      when: not system_is_container
+      community.general.modprobe:
+        name: firewire-core
+        state: absent
+      failed_when:
+        - discovered_firewire_core_unload.rc | default(0) != 0
+        - discovered_firewire_core_unload.stderr | default('') is not search('in use|builtin')
+      register: discovered_firewire_core_unload
+
+    - name: "1.1.1.9 | PATCH | Ensure firewire-core kernel module is not available | Reboot required while firewire-core is in use"
+      when:
+        - not system_is_container
+        - discovered_firewire_core_unload.stderr | default('') is search('in use')
+      ansible.builtin.set_fact:
+        change_requires_reboot: true
+
+- name: "1.1.1.10 | PATCH | Ensure usb-storage kernel module is not available"
+  when: deb12cis_rule_1_1_1_10
+  tags:
+    - level1-server
+    - level2-workstation
+    - automated
+    - patch
+    - rule_1.1.1.10
     - usb
     - NIST800-53R5_CM-7
+    - NIST800-53R5_IA-3
   vars:
-    warn_control_id: '1.1.1.9'
+    warn_control_id: '1.1.1.10'
   block:
     - name: "PATCH | Ensure usb-storage kernel module is not available | UAS is not running"
       when: discovered_uas_status.rc != 0
       block:
-        - name: "1.1.1.9 | PATCH | Ensure usb-storage kernel module is not available | Edit modprobe config"
+        - name: "1.1.1.10 | PATCH | Ensure usb-storage kernel module is not available | Edit modprobe config"
           ansible.builtin.lineinfile:
             path: /etc/modprobe.d/CIS.conf
             regexp: "^(#)?install usb-storage(\\s|$)"
@@ -403,7 +448,7 @@
             create: true
             mode: 'u-x,go-rwx'
 
-        - name: "1.1.1.9 | PATCH | Ensure usb-storage kernel module is not available | blacklist"
+        - name: "1.1.1.10 | PATCH | Ensure usb-storage kernel module is not available | blacklist"
           ansible.builtin.lineinfile:
             path: /etc/modprobe.d/blacklist.conf
             regexp: "^(#)?blacklist usb-storage(\\s|$)"
@@ -411,7 +456,7 @@
             create: true
             mode: 'u-x,go-rwx'
 
-        - name: "1.1.1.9 | PATCH | Ensure usb-storage kernel module is not available | Disable usb-storage"
+        - name: "1.1.1.10 | PATCH | Ensure usb-storage kernel module is not available | Disable usb-storage"
           when: not system_is_container
           community.general.modprobe:
             name: usb-storage
@@ -421,14 +466,14 @@
             - discovered_usb_storage_unload.stderr | default('') is not search('in use|builtin')
           register: discovered_usb_storage_unload
 
-        - name: "1.1.1.9 | PATCH | Ensure usb-storage kernel module is not available | Reboot required while usb-storage is in use"
+        - name: "1.1.1.10 | PATCH | Ensure usb-storage kernel module is not available | Reboot required while usb-storage is in use"
           when:
             - not system_is_container
             - discovered_usb_storage_unload.stderr | default('') is search('in use')
           ansible.builtin.set_fact:
             change_requires_reboot: true
 
-    - name: "1.1.1.9 | AUDIT | Ensure usb-storage kernel module is not available | Warning if UAS is still running"
+    - name: "1.1.1.10 | AUDIT | Ensure usb-storage kernel module is not available | Warning if UAS is still running"
       when: discovered_uas_status.rc == 0
       ansible.builtin.debug:
         msg:
@@ -439,38 +484,38 @@
           - "Please review your setting for variable deb12cis_uas_remove and make sure it is set to true."
           - "And rerun the Ansible playbook to properly remove usb_storage."
 
-    - name: "1.1.1.9 | WARN | Ensure usb-storage kernel module is not available | Increment Warning Count"
+    - name: "1.1.1.10 | WARN | Ensure usb-storage kernel module is not available | Increment Warning Count"
       when: discovered_uas_status.rc == 0
       ansible.builtin.import_tasks:
         file: warning_facts.yml
 
-- name: "1.1.1.10 | PATCH | Ensure unused filesystems kernel modules are not available"
-  when: deb12cis_rule_1_1_1_10
+- name: "1.1.1.11 | AUDIT | Ensure unused filesystems kernel modules are not available"
+  when: deb12cis_rule_1_1_1_11
   tags:
-    - level2-server
-    - level2-workstation
+    - level1-server
+    - level1-workstation
     - manual
-    - patch
-    - rule_1.1.1.10
+    - audit
+    - rule_1.1.1.11
     - filesystems
   vars:
-    warn_control_id: '1.1.1.10'
+    warn_control_id: '1.1.1.11'
   block:
-    - name: "1.1.1.10 | AUDIT | Ensure unused filesystems kernel modules are not available | Run discovery script"
+    - name: "1.1.1.11 | AUDIT | Ensure unused filesystems kernel modules are not available | Run discovery script"
       ansible.builtin.script: fs_with_cves.sh
       changed_when: false
       failed_when: discovered_fs_modules_loaded.rc not in [ 0, 99 ]
       check_mode: false
       register: discovered_fs_modules_loaded
 
-    - name: "1.1.1.10 | AUDIT | Ensure unused filesystems kernel modules are not available | Output Warning"
+    - name: "1.1.1.11 | AUDIT | Ensure unused filesystems kernel modules are not available | Output Warning"
       when: discovered_fs_modules_loaded.rc == 99
       ansible.builtin.debug:
         msg: |
           "Warning!! Discovered loaded Filesystem modules that need attention. This is a manual task
           {{ discovered_fs_modules_loaded.stdout_lines }}"
 
-    - name: "1.1.1.10 | AUDIT | Ensure unused filesystems kernel modules are not available | Capture Warning"
+    - name: "1.1.1.11 | AUDIT | Ensure unused filesystems kernel modules are not available | Capture Warning"
       when: discovered_fs_modules_loaded.rc == 99
       ansible.builtin.import_tasks:
         file: warning_facts.yml
