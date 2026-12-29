@@ -46,6 +46,7 @@
     - name: "1.4.2 | AUDIT | Ensure access to bootloader config is configured | Check grub.cfg"
       ansible.builtin.stat:
         path: /boot/grub/grub.cfg
+      check_mode: false
       register: discovered_grub_cfg
 
     - name: "1.4.2 | PATCH | Ensure access to bootloader config is configured | Set owner and mode"

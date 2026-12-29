@@ -1,0 +1,265 @@
+---
+
+- name: "6.1.1.1.1 | PATCH | Ensure journald service is active"
+  when: deb12cis_rule_6_1_1_1_1
+  tags:
+    - level1-server
+    - level1-workstation
+    - automated
+    - patch
+    - journald
+    - rule_6.1.1.1.1
+    - NIST800-53R5_AU-2
+    - NIST800-53R5_AU-7
+    - NIST800-53R5_AU-12
+  ansible.builtin.systemd:
+    name: systemd-journald.service
+    masked: false
+    state: started
+    enabled: true
+
+- name: "6.1.1.1.2 | PATCH | Ensure systemd-journal-remote service is not in use"
+  when:
+    - deb12cis_rule_6_1_1_1_2
+    - deb12cis_syslog_type == 'journald'
+    - not deb12cis_system_is_log_server
+  tags:
+    - level1-server
+    - level1-workstation
+    - automated
+    - patch
+    - journald
+    - rule_6.1.1.1.2
+    - NIST800-53R5_AU-2
+    - NIST800-53R5_AU-7
+    - NIST800-53R5_AU-12
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: "{{ ('systemd-journal-remote' in ansible_facts['packages']) | ternary(false, omit) }}"
+    state: "{{ ('systemd-journal-remote' in ansible_facts['packages']) | ternary('stopped', omit) }}"
+    masked: true
+  loop:
+    - systemd-journal-remote.socket
+    - systemd-journal-remote.service
+
+- name: "6.1.1.1.3 | PATCH | Ensure journald is configured to send logs to rsyslog"
+  when:
+    - deb12cis_rule_6_1_1_1_3
+    - deb12cis_syslog_type == 'rsyslog'
+  tags:
+    - level1-server
+    - level1-workstation
+    - automated
+    - patch
+    - journald
+    - rule_6.1.1.1.3
+    - NIST800-53R5_AC-3
+    - NIST800-53R5_AU-2
+    - NIST800-53R5_AU-4
+    - NIST800-53R5_AU-12
+    - NIST800-53R5_MP-2
+  notify: Restart journald
+  block:
+    - name: "6.1.1.1.3 | PATCH | Ensure journald is configured to send logs to rsyslog | Ensure drop-in directory exists"
+      ansible.builtin.file:
+        path: /etc/systemd/journald.conf.d
+        state: directory
+        owner: root
+        group: root
+        mode: 'u+x,go-w'
+
+    - name: "6.1.1.1.3 | PATCH | Ensure journald is configured to send logs to rsyslog | Set ForwardToSyslog in drop-in"
+      ansible.builtin.copy:
+        dest: /etc/systemd/journald.conf.d/forwardtosyslog.conf
+        content: |
+          {{ file_managed_by_ansible }}
+
+          # CIS rule 6_1_1_1_3
+          [Journal]
+          ForwardToSyslog=yes
+        owner: root
+        group: root
+        mode: 'u-x,g-wx,o-rwx'
+
+    - name: "6.1.1.1.3 | AUDIT | Ensure journald is configured to send logs to rsyslog | Find other drop-ins setting ForwardToSyslog"
+      ansible.builtin.find:
+        paths: /etc/systemd/journald.conf.d
+        patterns: '*.conf'
+        excludes: forwardtosyslog.conf
+        contains: '\s*ForwardToSyslog\s*='
+      register: discovered_journald_forwardtosyslog_files
+
+    - name: "6.1.1.1.3 | PATCH | Ensure journald is configured to send logs to rsyslog | Comment out other ForwardToSyslog entries"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        regexp: '^([ \t]*ForwardToSyslog[ \t]*=)'
+        replace: '#\1'
+      loop: "{{ ['/etc/systemd/journald.conf'] + (discovered_journald_forwardtosyslog_files.files | map(attribute='path') | list) }}"
+
+- name: "6.1.1.1.4 | PATCH | Ensure journald log file access is configured"
+  when: deb12cis_rule_6_1_1_1_4
+  tags:
+    - level1-server
+    - level1-workstation
+    - manual
+    - audit
+    - patch
+    - journald
+    - rule_6.1.1.1.4
+    - NIST800-53R5_AC-3
+    - NIST800-53R5_AU-2
+    - NIST800-53R5_AU-12
+    - NIST800-53R5_MP-2
+    - NIST800-53R5_SI-5
+  block:
+    - name: "6.1.1.1.4 | PATCH | Ensure journald log file access is configured | Default file permissions"
+      ansible.builtin.file:
+        path: /usr/lib/tmpfiles.d/systemd.conf
+        mode: 'u-x,g-wx,o-rwx'
+
+    - name: "6.1.1.1.4 | AUDIT | Ensure journald log file access is configured | Check for override file"
+      ansible.builtin.stat:
+        path: /etc/tmpfiles.d/systemd.conf
+      register: discovered_journald_tmpfile_override
+
+    - name: "6.1.1.1.4 | AUDIT | Ensure journald log file access is configured | If override file check for journal"
+      when: discovered_journald_tmpfile_override.stat.exists
+      ansible.builtin.shell: |
+        set -o pipefail
+        grep -E '^z /var/log/journal/%m/system.journal [0-9]+' /etc/tmpfiles.d/systemd.conf
+      args:
+        executable: "{{ deb12cis_shell_executable }}"
+      changed_when: false
+      failed_when: discovered_journald_fileperms_override.rc not in [ 0, 1 ]
+      check_mode: false
+      register: discovered_journald_fileperms_override
+
+    - name: "6.1.1.1.4 | AUDIT | Ensure journald log file access is configured | Warning if override found"
+      when:
+        - discovered_journald_tmpfile_override.stat.exists
+        - discovered_journald_fileperms_override.stdout | length > 0
+      ansible.builtin.debug:
+        msg: "Warning!! - tmpfiles override found /etc/tmpfiles.d/systemd.conf affecting journald files please confirm matches site policy"
+
+    - name: "6.1.1.1.4 | AUDIT | Ensure journald log file access is configured | Warning if override found"
+      when:
+        - discovered_journald_tmpfile_override.stat.exists
+        - discovered_journald_fileperms_override.stdout | length > 0
+      ansible.builtin.import_tasks:
+        file: warning_facts.yml
+      vars:
+        warn_control_id: '6.1.1.1.4'
+
+- name: "6.1.1.1.5/6/7 | PATCH | Create journald conf.d directory"
+  when:
+    - deb12cis_rule_6_1_1_1_5 or
+      (deb12cis_syslog_type == 'journald' and (deb12cis_rule_6_1_1_1_6 or deb12cis_rule_6_1_1_1_7))
+  tags:
+    - level1-server
+    - level1-workstation
+    - automated
+    - patch
+    - journald
+    - rule_6.1.1.1.5
+    - rule_6.1.1.1.6
+    - rule_6.1.1.1.7
+    - NIST800-53R5_AU-2
+    - NIST800-53R5_AU-7
+    - NIST800-53R5_AU-12
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: 'u+x,go-w'
+
+- name: "6.1.1.1.5 | PATCH | Ensure journald log file rotation is configured"
+  when: deb12cis_rule_6_1_1_1_5
+  tags:
+    - level1-server
+    - level1-workstation
+    - manual
+    - patch
+    - journald
+    - rule_6.1.1.1.5
+    - NIST800-53R5_AU-2
+    - NIST800-53R5_AU-7
+    - NIST800-53R5_AU-12
+  notify: Restart journald
+  block:
+    - name: "6.1.1.1.5 | PATCH | Ensure journald log file rotation is configured | Add file"
+      ansible.builtin.template:
+        src: etc/systemd/journald.conf.d/rotation.conf.j2
+        dest: /etc/systemd/journald.conf.d/rotation.conf
+        owner: root
+        group: root
+        mode: 'u-x,g-wx,o-rwx'
+
+    - name: "6.1.1.1.5 | PATCH | Ensure journald log file rotation is configured | comment out current entries"
+      ansible.builtin.replace:
+        path: /etc/systemd/journald.conf
+        regexp: "{{ item }}"
+        replace: '#\1'
+      loop:
+        - '^(\s*SystemMaxUse\s*=.*)'
+        - '^(\s*SystemKeepFree\s*=.*)'
+        - '^(\s*RuntimeMaxUse\s*=)'
+        - '^(\s*RuntimeKeepFree\s*=.*)'
+        - '^(\s*MaxFileSec\s*=.*)'
+
+- name: "6.1.1.1.6 | PATCH | Ensure journald Storage is configured"
+  when:
+    - deb12cis_rule_6_1_1_1_6
+    - deb12cis_syslog_type == 'journald'
+  tags:
+    - level1-server
+    - level1-workstation
+    - automated
+    - patch
+    - journald
+    - rule_6.1.1.1.6
+    - NIST800-53R5_AU-3
+    - NIST800-53R5_AU-12
+  notify: Restart journald
+  block:
+    - name: "6.1.1.1.6 | PATCH | Ensure journald Storage is configured | Add file"
+      ansible.builtin.template:
+        src: etc/systemd/journald.conf.d/storage.conf.j2
+        dest: /etc/systemd/journald.conf.d/storage.conf
+        owner: root
+        group: root
+        mode: 'u-x,g-wx,o-rwx'
+
+    - name: "6.1.1.1.6 | PATCH | Ensure journald Storage is configured | comment out current entries"
+      ansible.builtin.replace:
+        path: /etc/systemd/journald.conf
+        regexp: (?i)^(\s*storage=)
+        replace: '#\1'
+
+- name: "6.1.1.1.7 | PATCH | Ensure journald Compress is configured"
+  when:
+    - deb12cis_rule_6_1_1_1_7
+    - deb12cis_syslog_type == 'journald'
+  tags:
+    - level1-server
+    - level1-workstation
+    - automated
+    - patch
+    - journald
+    - rule_6.1.1.1.7
+    - NIST800-53R5_AU-4
+  notify: Restart journald
+  block:
+    - name: "6.1.1.1.7 | PATCH | Ensure journald Compress is configured | Add file"
+      ansible.builtin.template:
+        src: etc/systemd/journald.conf.d/storage.conf.j2
+        dest: /etc/systemd/journald.conf.d/storage.conf
+        owner: root
+        group: root
+        mode: 'u-x,g-wx,o-rwx'
+
+    - name: "6.1.1.1.7 | PATCH | Ensure journald Compress is configured | comment out current entries"
+      ansible.builtin.replace:
+        path: /etc/systemd/journald.conf
+        regexp: (?i)^(\s*compress=)
+        replace: '#\1'

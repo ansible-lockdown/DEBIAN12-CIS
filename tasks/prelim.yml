@@ -228,7 +228,7 @@
     manager: auto
 
 - name: "Optional | AUDIT | Check if UAS kernel module is running"
-  when: deb12cis_rule_1_1_1_9
+  when: deb12cis_rule_1_1_1_10
   tags: always
   ansible.builtin.shell: |
     set -o pipefail
@@ -242,14 +242,14 @@
 
 - name: "Optional | PATCH | Remove UAS kernel module if running and not allowed"
   when:
-    - deb12cis_rule_1_1_1_9
+    - deb12cis_rule_1_1_1_10
     - discovered_uas_status.rc == 0
     - deb12cis_uas_remove
   tags:
     - level1-server
     - level2-workstation
     - patch
-    - rule_1.1.1.9
+    - rule_1.1.1.10
   notify: Update_Initramfs
   block:
     - name: "Optional | PATCH | Set UAS config"

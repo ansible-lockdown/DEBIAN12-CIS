@@ -1,5 +1,76 @@
 # Changes to DEB12CIS
 
+## CIS Benchmark v2.0.0
+## December 2026 - QA fixes
+
+- 1.1.1.11: script follows the v2.0.0 benchmark audit, warns only when modules need review
+- 1.3.1.2: apparmor=1 security=apparmor no longer added to the grub cmdline
+- 3.1.2: wireless modules set to /bin/false and unloaded
+- 5.4.2.2: uid 0 accounts and / or /root homes warned, not moved
+- 6.2.1.3, 6.2.1.4: audit and audit_backlog_limit set in GRUB_CMDLINE_LINUX
+- 6.2.3.28: kernel module rules use auid!=unset
+- 7.2.5 - 7.2.7: pwck pipe removed
+- 7.2.8: duplicate group names sorted as text
+- 7.2.9: NIST tag added
+- auditd rules use the discovered UID_MIN
+- UID_MIN discovered before the pre-remediation audit, min_int_uid passed to the audit
+- check mode skips tasks for packages not yet installed
+- discovery tasks fail on real errors
+- pre-remediation audit no longer removes the audit content directory
+- ci: PR pipelines merged into lockdown_workflow.yml, triggered on pull_request
+- ci: Tofu Destroy runs unless ENABLE_DEBUG is true
+- ci: aws-actions/configure-aws-credentials 6.3.2
+- ci: add-to-project action pinned to v2.0.1
+- docs: README pipeline badges read lockdown_workflow.yml
+
+## CIS Benchmark v2.0.0 - upgrade
+
+- benchmark_version v2.0.0, 333 controls
+- 50 controls retired, 78 renumbered, 73 added
+- 1.2.1.3 to 1.2.1.9 apt key, source and auth file access
+- 1.5.x kernel parameters split per control, coredump settings via coredump.conf.d
+- 1.6.4, 1.6.5, 1.6.9, 1.6.10 motd and sshd banner
+- 1.7.x GDM lock files folded into their base controls, 1.7.7 Wayland disabled
+- 2.1.19 telnet server, 2.4.1.7 cron.yearly
+- 3.2.1 and 3.2.2 atm and can modules
+- 3.3.1.x IPv4 and 3.3.2.x IPv6 sysctl controls, one per parameter
+- section 4 rebuilt as 4.1.x ufw; nftables and iptables controls removed
+- 5.1.23 post-quantum key exchange, 5.1.24 sshd ListenAddress
+- 5.3.1.4 cracklib-runtime
+- 5.3.3.1.x faillock arguments removed from pam_faillock lines only
+- 5.4.2.6 weak root umask tightened in .profile and .bashrc, no file created
+- 6.1.x journald and rsyslog controls re-filed to v2.0.0 layout
+- 6.1.2.8 to 6.1.2.10 rsyslog TLS forwarding
+- 6.2.3.x audit rules split per v2.0.0 control, 6.2.3.6 to 6.2.3.16 added
+- privileged command discovery gated on 6.2.3.10
+- vars/is_container.yml updated for v2.0.0 controls
+- audit binary syver v0.22.0, audit file syver.yml
+- optional signed checksum check of the audit binary (audit_bin_verify_signature)
+- kernel parameters set live every run, conflicting entries in /etc commented out
+- 3.3.x router and IPv6 kernel gating
+- kernel modules unloaded, in use sets reboot required
+- mount option handlers keep the fstab source, dump and passno
+- service masks only stop and disable installed services
+- sshd settings written to deb12cis_sshd_config_file, before Include and Match
+- user lists matched by line, locked accounts get no home directory
+- 5.4.2.2 GID 0 accounts moved to their own group
+- 5.4.2.7 system accounts selected by UID, deb12cis_system_users_shell
+- deb12cis_inactivelock_include_root and deb12cis_playbook_user added
+- pam-auth-update handlers flushed after 5.3
+- rsyslog remote forwarding only with deb12cis_remote_log_server
+- 6.1.3.1 log file classes, owner and group from the benchmark
+- auditd immutable state read from the kernel, log_group written to auditd.conf
+- 7.1.11 and 7.1.12 use the benchmark mount filter and exclusions
+- route flush handlers use sysctl -w
+- 98_auditd_exception.rules excludes the listed users
+- journald SystemKeepFree 500M, RuntimeKeepFree 50M
+- community.crypto removed
+- GitHub Actions pinned to release tags, actions.lock
+- README rendered from the canonical template
+- deb12cis_sshd_banner_file, deb12cis_sshd_listen_address, deb12cis_rsyslog_ca_certificate added
+- unused journal-upload, apparmor mode and ipv4_required variables removed
+- iptables persistence and journal-upload handlers removed, Restart exim4 added
+
 ## CIS Benchmark v1.1.0
 ## December 2026 - QA fixes
 

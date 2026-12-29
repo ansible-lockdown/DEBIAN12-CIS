@@ -295,7 +295,7 @@
       ansible.builtin.stat:
         path: "{{ item }}"
       loop:
-        - /root/.bash_profile
+        - /root/.profile
         - /root/.bashrc
       register: discovered_root_shell_files
 
@@ -314,7 +314,7 @@
     - (item.uid | int < prelim_min_int_uid | int) or (item.uid | int == 65534)
     - item.id not in ['root', 'halt', 'sync', 'shutdown', 'nfsnobody']
     - item.id not in deb12cis_system_users_shell
-    - item.id != (ansible_user | default(ansible_facts['env']['SUDO_USER'] | default(ansible_facts['env']['USER'])))
+    - item.id != deb12cis_playbook_user
     - item.shell is not search('(nologin|false)$')
   tags:
     - level1-server

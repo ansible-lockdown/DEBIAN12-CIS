@@ -1,6 +1,6 @@
 ---
 
-- name: "1.1.2.4.1 | PATCH | Ensure separate partition exists for /var"
+- name: "1.1.2.4.1 | AUDIT | Ensure separate partition exists for /var"
   when: deb12cis_rule_1_1_2_4_1
   tags:
     - level2-server

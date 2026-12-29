@@ -1,13 +1,5 @@
 ---
 
-- name: "5.3.3.1.x | AUDIT | Capture pam configs related files"
-  tags: always
-  ansible.builtin.find:
-    paths:
-      - '/usr/share/pam-configs/'
-      - '/etc/pam.d/'
-  register: discovered_pam_conf_files
-
 - name: "5.3.3.1.1 | PATCH | Ensure password failed attempts lockout is configured"
   when: deb12cis_rule_5_3_3_1_1
   tags:
@@ -42,10 +34,11 @@
     - name: "5.3.3.1.1 | PATCH | Ensure password failed attempts lockout is configured | if exists remove deny from faillock line in pam-auth conf files"
       when: discovered_faillock_deny_files.stdout | length > 0
       ansible.builtin.replace:
-        path: "{{ item.path }}"
-        regexp: '(*.pam_faillock.so\s*)deny\s*=\s*\d+\b(.*)'
-        replace: \1\2
-      loop: "{{ discovered_pam_conf_files.files }}"
+        path: "{{ item }}"
+        regexp: '^([ \t]*[^#\n]*\bpam_faillock\.so\b[^#\n]*?)[ \t]+deny[ \t]*=[ \t]*\d+\b'
+        replace: '\1'
+      loop: "{{ discovered_faillock_deny_files.stdout_lines }}"
+      notify: Pam_auth_update_pwfaillock
 
 - name: "5.3.3.1.2 | PATCH | Ensure password unlock time is configured"
   when: deb12cis_rule_5_3_3_1_2
@@ -81,10 +74,11 @@
     - name: "5.3.3.1.2 | PATCH | Ensure password unlock time is configured | if exists remove unlock_time from faillock line in pam-auth conf files"
       when: discovered_faillock_unlock_files.stdout | length > 0
       ansible.builtin.replace:
-        path: "{{ item.path }}"
-        regexp: '(*.pam_faillock.so\s*)unlock_time\s*=\s*\b(.*)'
-        replace: \1\2
-      loop: "{{ discovered_pam_conf_files.files }}"
+        path: "{{ item }}"
+        regexp: '^([ \t]*[^#\n]*\bpam_faillock\.so\b[^#\n]*?)[ \t]+unlock_time[ \t]*=[ \t]*\d+\b'
+        replace: '\1'
+      loop: "{{ discovered_faillock_unlock_files.stdout_lines }}"
+      notify: Pam_auth_update_pwfaillock
 
 - name: "5.3.3.1.3 | PATCH | Ensure password failed attempts lockout includes root account"
   when: deb12cis_rule_5_3_3_1_3
@@ -109,7 +103,7 @@
     - name: "5.3.3.1.3 | AUDIT | Ensure password failed attempts lockout includes root account | discover pam config with unlock_time"
       ansible.builtin.shell: |
         set -o pipefail
-        grep -Pl -- '\bpam_faillock\.so\h+([^#\n\r]+\h+)?(even_deny_root\b|root_unlock_time\s*=\s*\d+\b)' /usr/share/pam-configs/*
+        grep -Pl -- '\bpam_faillock\.so\h+([^#\n\r]+\h+)?(even_deny_root|root_unlock_time)' /usr/share/pam-configs/*
       args:
         executable: "{{ deb12cis_shell_executable }}"
       changed_when: false
@@ -117,10 +111,21 @@
       check_mode: false
       register: discovered_faillock_rootlock_files
 
-    - name: "5.3.3.1.3 | PATCH | Ensure password failed attempts lockout includes root account | if exists remove unlock_time from faillock line in pam-auth conf files"
+    - name: "5.3.3.1.3 | PATCH | Ensure password failed attempts lockout includes root account | Comment out root_unlock_time under 60 in faillock.conf"
+      ansible.builtin.replace:
+        path: /etc/security/faillock.conf
+        regexp: '^([ \t]*root_unlock_time[ \t]*=[ \t]*([1-9]|[1-5][0-9])\b.*)$'
+        replace: '# \1'
+
+    - name: "5.3.3.1.3 | PATCH | Ensure password failed attempts lockout includes root account | if exists remove even_deny_root and root_unlock_time from faillock line in pam-auth conf files"
       when: discovered_faillock_rootlock_files.stdout | length > 0
       ansible.builtin.replace:
-        path: "{{ item.path }}"
-        regexp: '(*.pam_faillock.so\s*)(even_deny_root\b|root_unlock_time\s*=\s*\d+\b)(.*)'
-        replace: \1\3
-      loop: "{{ discovered_pam_conf_files.files }}"
+        path: "{{ item[0] }}"
+        regexp: '^([ \t]*[^#\n]*\bpam_faillock\.so\b[^#\n]*?)[ \t]+{{ item[1] }}'
+        replace: '\1'
+      loop: "{{ discovered_faillock_rootlock_files.stdout_lines | product(deb12cis_faillock_root_args) | list }}"
+      notify: Pam_auth_update_pwfaillock
+      vars:
+        deb12cis_faillock_root_args:
+          - 'even_deny_root\b'
+          - 'root_unlock_time[ \t]*=[ \t]*\d+\b'

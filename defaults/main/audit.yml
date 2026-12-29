@@ -5,10 +5,10 @@
 # Timeout for those cmds that take longer to run where timeout set
 audit_cmd_timeout: 120000
 
-# Concurrency limit for goss
+# Concurrency limit for the audit binary (syver)
 audit_max_concurrent: 50
 
-# Allow audit to setup the requirements including installing git (if option chosen and downloading and adding goss binary to system)
+# Allow audit to setup the requirements including installing git (if option chosen and downloading and adding the syver binary to system)
 setup_audit: false
 
 # enable audits to run - this runs the audit and get the latest content
@@ -36,7 +36,7 @@ audit_output_destination: /opt/audit_summaries/
 # Where the audit logs are stored
 audit_log_dir: '/opt'
 
-## How to retrieve audit binary(Goss)
+## How to retrieve audit binary (Syver)
 # Options are 'copy' or 'download'
 # - copy: use audit_bin_copy_location
 # - download: use audit_bin_url
@@ -56,7 +56,7 @@ audit_bin_validate_certs: true
 # If using either archive, copy, get_url:
 ## Note will work with .tar files - zip will require extra configuration
 ### If using get_url this is expecting github url in tar.gz format e.g.
-### https://github.com/ansible-lockdown/DEBIAN12-CIS-Audit/archive/refs/heads/benchmark-v1.1.0.tar.gz
+### https://github.com/ansible-lockdown/DEBIAN12-CIS-Audit/archive/refs/heads/benchmark_v2.0.0.tar.gz
 audit_conf_source: "some path or url to copy from"
 
 # Destination for audit content on managed node
@@ -64,16 +64,29 @@ audit_conf_source: "some path or url to copy from"
 audit_conf_dest: "/opt"
 
 # if get_audit_binary_method == download change accordingly
-audit_bin_url: "https://github.com/krameff/goss/releases/download/{{ audit_bin_version.release }}/goss-linux-"
+# Syver (https://github.com/krameff/syver) is the audit binary - signed and regularly updated
+audit_bin_release_url: "https://github.com/krameff/syver/releases/download/{{ audit_bin_version.release }}/"
+audit_bin_url: "{{ audit_bin_release_url }}syver-linux-"
 
-### Goss Audit Benchmark file ###
+# Optional: verify the release signature before the binary is downloaded (off by default).
+# The binary is always checked against the pinned checksum in audit_bin_version. Setting this to true also
+# downloads syver_<version>_SHA256SUMS, its .sig and the release signing key, checks the signature with gpgv
+# (installed with apt on Debian 12; the armored key is decoded with base64, so gpg is not needed) against the
+# fingerprint below, and checks the signed file lists the pinned checksum. If audit_bin_url points at a mirror,
+# mirror these files too.
+audit_bin_verify_signature: false
+audit_bin_signing_key_fingerprint: CD218D529C95DC65A71F18D84C9E5095CABE5092  # pragma: allowlist secret gitleaks:allow
+audit_bin_signing_key_file: krameff-syver-key.asc
+audit_bin_sums_file: "syver_{{ audit_bin_version.release | regex_replace('^v', '') }}_SHA256SUMS"
+
+### Audit Benchmark content ###
 ## managed by the control audit_content
 # git
 audit_file_git: "https://github.com/ansible-lockdown/{{ benchmark }}-Audit.git"
 audit_git_version: "benchmark_{{ benchmark_version }}"
 
-## Goss configuration information
-# Where the goss audit configuration will be stored - NOTE benchmark-audit is expected
+## Audit configuration information
+# Where the audit configuration will be stored - NOTE benchmark-audit is expected
 audit_conf_dir: "{{ audit_conf_dest | default('/opt') }}/{{ benchmark }}-Audit"
 
 # If changed these can affect other products
@@ -84,16 +97,19 @@ post_audit_outfile: "{{ audit_log_dir }}/{{ ansible_facts['hostname'] }}-{{ benc
 
 ### Audit binary settings ###
 audit_bin_version:
-  release: v0.5.0
-  AMD64_checksum: 'sha256:1371df12806586e4c6b122a22e1dbc2b9008160099eaf2816d139cc825ffc40a'
-  ARM64_checksum: 'sha256:d34fae1b2e33bbe2f461418891c88dd636f212a0a2d4bb0601111a8dfa09efa2'
+  release: v0.22.0
+  AMD64_checksum: 'sha256:5fe433ea0b38abd92d46f6e33b3f0d9e118202e224ff820f31b588d3b7ee840a'
+  ARM64_checksum: 'sha256:42e214f579e3b2f2687910bc2183428233aaef7c77d52ef7919d3b62a056778b'
 audit_bin_path: /usr/local/bin/
-audit_bin: "{{ audit_bin_path }}goss"
+audit_bin: "{{ audit_bin_path }}syver"
 audit_format: json
+
+# CIS profile the audit scores against: Server (default) or Workstation (run_audit.sh -w)
+audit_system_type: Server
 
 audit_vars_path: "{{ audit_conf_dir }}/vars/{{ ansible_facts['hostname'] }}.yml"
 audit_results: |
-      The{% if not audit_only %} pre remediation{% endif %} audit results are: {{ pre_audit_results }}
-      {% if not audit_only %}The post remediation audit results are: {{ post_audit_results }}{% endif %}
+  The{% if not audit_only %} pre remediation{% endif %} audit results are: {{ pre_audit_results }}
+  {% if not audit_only %}The post remediation audit results are: {{ post_audit_results }}{% endif %}
 
-      Full breakdown can be found in {{ audit_log_dir }}
+  Full breakdown can be found in {{ audit_log_dir }}

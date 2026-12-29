@@ -8,6 +8,56 @@
   ansible.builtin.import_tasks:
     file: cis_3.2.x.yml
 
-- name: "SECTION | 3.3.x | Configure Network Kernel Parameters"
+- name: "3.3.x | AUDIT | Discover sysctl configuration files"
+  when: >-
+    deb12cis_rule_3_3_1_1 or
+    deb12cis_rule_3_3_1_2 or
+    deb12cis_rule_3_3_1_3 or
+    deb12cis_rule_3_3_1_4 or
+    deb12cis_rule_3_3_1_5 or
+    deb12cis_rule_3_3_1_6 or
+    deb12cis_rule_3_3_1_7 or
+    deb12cis_rule_3_3_1_8 or
+    deb12cis_rule_3_3_1_9 or
+    deb12cis_rule_3_3_1_10 or
+    deb12cis_rule_3_3_1_11 or
+    deb12cis_rule_3_3_1_12 or
+    deb12cis_rule_3_3_1_13 or
+    deb12cis_rule_3_3_1_14 or
+    deb12cis_rule_3_3_1_15 or
+    deb12cis_rule_3_3_1_16 or
+    deb12cis_rule_3_3_1_17 or
+    deb12cis_rule_3_3_1_18 or
+    deb12cis_rule_3_3_2_1 or
+    deb12cis_rule_3_3_2_2 or
+    deb12cis_rule_3_3_2_3 or
+    deb12cis_rule_3_3_2_4 or
+    deb12cis_rule_3_3_2_5 or
+    deb12cis_rule_3_3_2_6 or
+    deb12cis_rule_3_3_2_7 or
+    deb12cis_rule_3_3_2_8
+  tags: always
+  ansible.builtin.shell: |
+    set -o pipefail
+    {
+      l_systemdsysctl="$(readlink -e /usr/lib/systemd/systemd-sysctl || readlink -e /lib/systemd/systemd-sysctl || true)"
+      if [ -n "$l_systemdsysctl" ]; then
+        { "$l_systemdsysctl" --cat-config 2>/dev/null || true; } | { grep -Po '^#\s*\K/\S+\.conf\b' || true; } | while read -r l_file; do readlink -e "$l_file" || true; done
+      fi
+      l_ufwscf="$(awk -F= '/^\s*IPT_SYSCTL=/ {print $2}' /etc/default/ufw 2>/dev/null | tr -d '\042' || true)"
+      if [ -n "$l_ufwscf" ]; then readlink -e "$l_ufwscf" || true; fi
+    } | sort -u
+  args:
+    executable: "{{ deb12cis_shell_executable }}"
+  changed_when: false
+  check_mode: false
+  register: discovered_net_sysctl_conf_files
+
+- name: "SECTION | 3.3.1.x | Configure IPv4 parameters"
   ansible.builtin.import_tasks:
-    file: cis_3.3.x.yml
+    file: cis_3.3.1.x.yml
+
+- name: "SECTION | 3.3.2.x | Configure IPv6 parameters"
+  when: deb12cis_ipv6_required
+  ansible.builtin.import_tasks:
+    file: cis_3.3.2.x.yml

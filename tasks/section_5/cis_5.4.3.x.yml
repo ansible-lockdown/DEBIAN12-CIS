@@ -78,3 +78,14 @@
         path: /etc/login.defs
         regexp: '(?i)^[ \t]*UMASK[ \t]+'
         line: "UMASK {{ deb12cis_bash_umask }}"
+
+    - name: "5.4.3.3 | PATCH | Ensure default user umask is configured | Set umask in a profile.d script"
+      ansible.builtin.copy:
+        dest: /etc/profile.d/50-umask.sh
+        content: |
+          {{ file_managed_by_ansible }}
+
+          umask {{ deb12cis_bash_umask }}
+        owner: root
+        group: root
+        mode: 'u-x,go-wx'

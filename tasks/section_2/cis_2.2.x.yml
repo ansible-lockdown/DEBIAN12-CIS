@@ -1,6 +1,6 @@
 ---
 
-- name: "2.2.1 | PATCH | Ensure NIS Client is not installed"
+- name: "2.2.1 | PATCH | Ensure nis client is not installed"
   when:
     - deb12cis_rule_2_2_1
     - not deb12cis_nis_client_required
@@ -104,6 +104,8 @@
     - NIST800-53R5_CM-7
     - NIST800-53R5_CM-11
   ansible.builtin.package:
-    name: ftp
+    name:
+      - ftp
+      - tnftp
     state: absent
     purge: "{{ deb12cis_purge_apt }}"

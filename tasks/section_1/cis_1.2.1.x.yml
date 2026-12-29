@@ -1,6 +1,6 @@
 ---
 
-- name: "1.2.1.1 | AUDIT | Ensure GPG keys are configured"
+- name: "1.2.1.1 | AUDIT | Ensure the source.list and .source files use the Signed-By option"
   when: deb12cis_rule_1_2_1_1
   tags:
     - level1-server
@@ -12,47 +12,209 @@
   vars:
     warn_control_id: '1.2.1.1'
   block:
-    - name: "1.2.1.1 | AUDIT | Ensure GPG keys are configured | list installed pubkey keys"
-      ansible.builtin.command: "apt-key list"
+    - name: "1.2.1.1 | AUDIT | Ensure the source.list and .source files use the Signed-By option | Discover sources without Signed-By"
+      ansible.builtin.shell: |
+        set -o pipefail
+        grep -PRiLs -- '^([^#\n\r]+)?\bSigned-By\b' /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources
+      args:
+        executable: "{{ deb12cis_shell_executable }}"
       changed_when: false
-      failed_when: false
+      failed_when: discovered_apt_sources_unsigned.rc not in [ 0, 1, 2 ]
       check_mode: false
-      register: discovered_apt_keys
+      register: discovered_apt_sources_unsigned
 
-    - name: "1.2.1.1 | AUDIT | Ensure GPG keys are configured | Display key list"
+    - name: "1.2.1.1 | AUDIT | Ensure the source.list and .source files use the Signed-By option | Display sources without Signed-By"
+      when: discovered_apt_sources_unsigned.stdout_lines | length > 0
       ansible.builtin.debug:
         msg:
-          - "Warning!! Below are the apt gpg keys. Please review and make sure all align with site policy"
-          - "{{ discovered_apt_keys.stdout_lines }}"
+          - "Warning!! The apt source files below do not use the Signed-By option"
+          - "Please review and update them in accordance with site policy"
+          - "{{ discovered_apt_sources_unsigned.stdout_lines }}"
 
-    - name: "1.2.1.1 | AUDIT | Ensure GPG keys are configured | Warn Count"
+    - name: "1.2.1.1 | AUDIT | Ensure the source.list and .source files use the Signed-By option | Warn Count"
+      when: discovered_apt_sources_unsigned.stdout_lines | length > 0
       ansible.builtin.import_tasks:
         file: warning_facts.yml
 
-- name: "1.2.1.2 | AUDIT | Ensure package manager repositories are configured"
+- name: "1.2.1.2 | PATCH | Ensure weak dependencies are configured"
   when: deb12cis_rule_1_2_1_2
+  tags:
+    - level2-server
+    - level2-workstation
+    - automated
+    - patch
+    - rule_1.2.1.2
+    - NIST800-53R5_SI-2
+  ansible.builtin.lineinfile:
+    path: /etc/apt/apt.conf.d/60-no-weak-dependencies
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    create: true
+    owner: root
+    group: root
+    mode: 'u-x,go-wx'
+  loop:
+    - { regexp: '^\s*APT::Install-Recommends\b', line: 'APT::Install-Recommends "0";' }
+    - { regexp: '^\s*APT::Install-Suggests\b', line: 'APT::Install-Suggests "0";' }
+
+- name: "1.2.1.3 | PATCH | Ensure access to gpg key files are configured"
+  when: deb12cis_rule_1_2_1_3
+  tags:
+    - level1-server
+    - level2-workstation
+    - automated
+    - patch
+    - rule_1.2.1.3
+    - NIST800-53R5_AC-6
+    - permissions
+  block:
+    - name: "1.2.1.3 | AUDIT | Ensure access to gpg key files are configured | Discover non-conforming key and source files"
+      ansible.builtin.shell: |
+        set -o pipefail
+        find -L /usr/share/keyrings/ /etc/apt/trusted.gpg.d/ -mount -xdev -type f \( ! -user root -o ! -group root -o -perm /133 \) -name '*gpg' 2>/dev/null
+        find -L /etc/apt/sources.list.d/ -mount -xdev -type f \( ! -user root -o ! -group root -o -perm /133 \) \
+          \( -name '*.list' -o -name '*.sources' \) 2>/dev/null
+        true
+      args:
+        executable: "{{ deb12cis_shell_executable }}"
+      changed_when: false
+      failed_when: discovered_apt_key_files.rc != 0
+      check_mode: false
+      register: discovered_apt_key_files
+
+    - name: "1.2.1.3 | PATCH | Ensure access to gpg key files are configured | Set ownership and mode"
+      when: discovered_apt_key_files.stdout_lines | length > 0
+      ansible.builtin.file:
+        path: "{{ item }}"
+        owner: root
+        group: root
+        mode: 'u-x,go-wx'
+      loop: "{{ discovered_apt_key_files.stdout_lines }}"
+
+- name: "1.2.1.4 | PATCH | Ensure access to /etc/apt/trusted.gpg.d directory is configured"
+  when: deb12cis_rule_1_2_1_4
+  tags:
+    - level1-server
+    - level2-workstation
+    - automated
+    - patch
+    - rule_1.2.1.4
+    - NIST800-53R5_AC-6
+    - NIST800-53R5_AC-3
+    - NIST800-53R5_MP-2
+    - permissions
+  ansible.builtin.file:
+    path: /etc/apt/trusted.gpg.d
+    state: directory
+    owner: root
+    group: root
+    mode: 'go-w'
+
+- name: "1.2.1.5 | PATCH | Ensure access to /etc/apt/auth.conf.d directory is configured"
+  when: deb12cis_rule_1_2_1_5
+  tags:
+    - level1-server
+    - level2-workstation
+    - automated
+    - patch
+    - rule_1.2.1.5
+    - NIST800-53R5_AC-6
+    - NIST800-53R5_AC-3
+    - NIST800-53R5_MP-2
+    - permissions
+  ansible.builtin.file:
+    path: /etc/apt/auth.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: 'go-w'
+
+- name: "1.2.1.6 | PATCH | Ensure access to files in the /etc/apt/auth.conf.d/ directory is configured"
+  when: deb12cis_rule_1_2_1_6
   tags:
     - level1-server
     - level1-workstation
-    - manual
-    - audit
-    - rule_1.2.1.2
-    - NIST800-53R5_SI-2
-  vars:
-    warn_control_id: '1.2.1.2'
+    - automated
+    - patch
+    - rule_1.2.1.6
+    - NIST800-53R5_AC-6
+    - NIST800-53R5_AC-3
+    - NIST800-53R5_MP-2
+    - permissions
   block:
-    - name: "1.2.1.2 | AUDIT | Ensure package manager repositories are configured | Get repo list"
-      ansible.builtin.command: apt-cache policy
-      changed_when: false
-      check_mode: false
-      register: discovered_apt_config
+    - name: "1.2.1.6 | AUDIT | Ensure access to files in the /etc/apt/auth.conf.d/ directory is configured | Discover non-conforming files"
+      ansible.builtin.find:
+        paths: /etc/apt/auth.conf.d
+        file_type: file
+        follow: true
+      register: discovered_apt_auth_files
 
-    - name: "1.2.1.2 | AUDIT | Ensure package manager repositories are configured | Display repo list"
-      ansible.builtin.debug:
-        msg:
-          - "Warning!! Below are the configured repos. Please review and make sure all align with site policy"
-          - "{{ discovered_apt_config.stdout_lines }}"
+    - name: "1.2.1.6 | PATCH | Ensure access to files in the /etc/apt/auth.conf.d/ directory is configured | Set ownership and mode"
+      when: discovered_apt_auth_files.files | length > 0
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        owner: root
+        group: root
+        mode: 'u-x,g-wx,o-rwx'
+      loop: "{{ discovered_apt_auth_files.files }}"
 
-    - name: "1.2.1.2 | AUDIT | Ensure package manager repositories are configured | Warn Count"
-      ansible.builtin.import_tasks:
-        file: warning_facts.yml
+- name: "1.2.1.7 | PATCH | Ensure access to /usr/share/keyrings directory is configured"
+  when: deb12cis_rule_1_2_1_7
+  tags:
+    - level1-server
+    - level2-workstation
+    - automated
+    - patch
+    - rule_1.2.1.7
+    - NIST800-53R5_AC-6
+    - permissions
+  ansible.builtin.file:
+    path: /usr/share/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: 'go-w'
+
+- name: "1.2.1.8 | PATCH | Ensure access to /etc/apt/sources.list.d directory is configured"
+  when: deb12cis_rule_1_2_1_8
+  tags:
+    - level1-server
+    - level2-workstation
+    - automated
+    - patch
+    - rule_1.2.1.8
+    - NIST800-53R5_AC-6
+    - permissions
+  ansible.builtin.file:
+    path: /etc/apt/sources.list.d
+    state: directory
+    owner: root
+    group: root
+    mode: 'go-w'
+
+- name: "1.2.1.9 | PATCH | Ensure access to files in /etc/apt/sources.list.d are configured"
+  when: deb12cis_rule_1_2_1_9
+  tags:
+    - level1-server
+    - level2-workstation
+    - automated
+    - patch
+    - rule_1.2.1.9
+    - NIST800-53R5_AC-6
+    - permissions
+  block:
+    - name: "1.2.1.9 | AUDIT | Ensure access to files in /etc/apt/sources.list.d are configured | Discover files"
+      ansible.builtin.find:
+        paths: /etc/apt/sources.list.d
+        file_type: file
+        follow: true
+      register: discovered_apt_sources_files
+
+    - name: "1.2.1.9 | PATCH | Ensure access to files in /etc/apt/sources.list.d are configured | Set ownership and mode"
+      when: discovered_apt_sources_files.files | length > 0
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        owner: root
+        group: root
+        mode: 'u-x,go-wx'
+      loop: "{{ discovered_apt_sources_files.files }}"

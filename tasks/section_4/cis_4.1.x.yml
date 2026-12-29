@@ -1,0 +1,156 @@
+---
+
+- name: "4.1.1 | PATCH | Ensure ufw is installed"
+  when:
+    - deb12cis_rule_4_1_1
+    - "'ufw' not in ansible_facts['packages']"
+  tags:
+    - level1-server
+    - level1-workstation
+    - automated
+    - patch
+    - rule_4.1.1
+    - apt
+    - ufw
+    - NIST800-53R5_SC-7
+  block:
+    - name: "4.1.1 | PATCH | Ensure ufw is installed | Install"
+      ansible.builtin.package:
+        name: ufw
+        state: present
+        lock_timeout: "{{ deb12cis_apt_lock_timeout }}"
+
+    - name: "4.1.1 | AUDIT | Ensure ufw is installed | Refresh package facts"
+      ansible.builtin.package_facts:
+        manager: auto
+
+- name: "4.1.2 | PATCH | Ensure ufw service is configured"
+  when:
+    - deb12cis_rule_4_1_2
+    - "'ufw' in ansible_facts['packages']"
+  tags:
+    - level1-server
+    - level1-workstation
+    - automated
+    - patch
+    - rule_4.1.2
+    - ufw
+    - NIST800-53R5_SC-7
+  block:
+    - name: "4.1.2 | PATCH | Ensure ufw service is configured | ssh port enabled"
+      community.general.ufw:
+        rule: allow
+        name: OpenSSH
+        state: enabled
+      notify: Reload ufw
+
+    - name: "4.1.2 | PATCH | Ensure ufw service is configured | unmask service"
+      ansible.builtin.systemd:
+        name: ufw
+        masked: false
+
+    - name: "4.1.2 | PATCH | Ensure ufw service is configured | service"
+      ansible.builtin.systemd:
+        name: ufw
+        enabled: true
+        state: started
+
+- name: "4.1.3 | PATCH | Ensure ufw incoming default is configured"
+  when:
+    - deb12cis_rule_4_1_3
+    - "'ufw' in ansible_facts['packages']"
+  tags:
+    - level1-server
+    - level1-workstation
+    - automated
+    - patch
+    - rule_4.1.3
+    - ufw
+    - NIST800-53R5_SC-7
+  community.general.ufw:
+    default: deny
+    direction: incoming
+  notify: Reload ufw
+
+- name: "OPTIONAL | PATCH | UFW allow required outbound connections"
+  when:
+    - deb12cis_rule_4_1_4
+    - "'ufw' in ansible_facts['packages']"
+    - deb12cis_ufw_allow_out_ports != "all"
+  tags:
+    - level2-server
+    - level2-workstation
+    - patch
+    - ufw
+  community.general.ufw:
+    rule: allow
+    direction: out
+    proto: "{{ item.proto }}"
+    to_port: "{{ item.port | string }}"
+  loop: "{{ deb12cis_ufw_allow_out_ports }}"
+  notify: Reload ufw
+
+- name: "OPTIONAL | PATCH | UFW allow all outbound connections"
+  when:
+    - deb12cis_rule_4_1_4
+    - "'ufw' in ansible_facts['packages']"
+    - deb12cis_ufw_allow_out_ports == "all"
+  tags:
+    - level2-server
+    - level2-workstation
+    - patch
+    - ufw
+  community.general.ufw:
+    rule: allow
+    direction: out
+  notify: Reload ufw
+
+- name: "4.1.4 | PATCH | Ensure ufw outgoing default is configured"
+  when:
+    - deb12cis_rule_4_1_4
+    - "'ufw' in ansible_facts['packages']"
+  tags:
+    - level2-server
+    - level2-workstation
+    - automated
+    - patch
+    - rule_4.1.4
+    - ufw
+    - NIST800-53R5_SC-7
+  community.general.ufw:
+    default: deny
+    direction: outgoing
+  notify: Reload ufw
+
+- name: "4.1.5 | PATCH | Ensure ufw routed default is configured"
+  when:
+    - deb12cis_rule_4_1_5
+    - "'ufw' in ansible_facts['packages']"
+  tags:
+    - level1-server
+    - level1-workstation
+    - automated
+    - patch
+    - rule_4.1.5
+    - ufw
+    - NIST800-53R5_SC-7
+  community.general.ufw:
+    default: deny
+    direction: routed
+  notify: Reload ufw
+
+- name: "OPTIONAL | PATCH | UFW firewall force to use /etc/sysctl.conf settings"
+  when:
+    - deb12cis_ufw_use_sysctl
+    - "'ufw' in ansible_facts['packages']"
+  tags:
+    - level1-server
+    - level1-workstation
+    - patch
+    - ufw
+    - sysctl
+  ansible.builtin.lineinfile:
+    path: /etc/default/ufw
+    regexp: "^IPT_SYSCTL=.*"
+    line: IPT_SYSCTL=/etc/sysctl.conf
+  notify: Reload ufw

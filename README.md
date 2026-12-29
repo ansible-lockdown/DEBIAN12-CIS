@@ -2,9 +2,9 @@
 
 ## Configure a Debian 12 machine to be [CIS](https://www.cisecurity.org/cis-benchmarks/) compliant
 
-### Based on [CIS Debian Linux 12 Benchmark v1.1.0](https://www.cisecurity.org/cis-benchmarks/)
+### Based on [CIS Debian Linux 12 Benchmark v2.0.0](https://www.cisecurity.org/cis-benchmarks/)
 
-Remediation role for Debian 12, with an optional [goss](https://github.com/krameff/goss) based audit that runs before and after remediation.
+Remediation role for Debian 12, with an optional [syver](https://github.com/krameff/syver) based audit that runs before and after remediation.
 
 ---
 
@@ -12,6 +12,7 @@ Remediation role for Debian 12, with an optional [goss](https://github.com/krame
 
 - [Status](#status)
 - [Caution(s)](#cautions)
+- [Upgrading from v1.1.0](#upgrading-from-v110)
 - [Requirements](#requirements)
 - [Quick Start](#quick-start)
 - [Customising the Role](#customising-the-role)
@@ -61,7 +62,7 @@ Remediation role for Debian 12, with an optional [goss](https://github.com/krame
 
 ![Private Release Branch](https://img.shields.io/endpoint?url=https://ansible-lockdown.github.io/github_linux_IaC/badges/Private-DEBIAN12-CIS/release-branch.json)
 ![Private Benchmark Version](https://img.shields.io/endpoint?url=https://ansible-lockdown.github.io/github_linux_IaC/badges/Private-DEBIAN12-CIS/benchmark-version.json)
-[![Private Remediate Pipeline](https://img.shields.io/endpoint?url=https://ansible-lockdown.github.io/github_linux_IaC/badges/Private-DEBIAN12-CIS/pipeline-benchmark_1.1.0.json)](https://github.com/ansible-lockdown/Private-DEBIAN12-CIS/actions/workflows/lockdown_workflow.yml)
+[![Private Remediate Pipeline](https://img.shields.io/endpoint?url=https://ansible-lockdown.github.io/github_linux_IaC/badges/Private-DEBIAN12-CIS/pipeline-benchmark_v2.0.0.json)](https://github.com/ansible-lockdown/Private-DEBIAN12-CIS/actions/workflows/lockdown_workflow.yml)
 ![Private Pull Requests](https://img.shields.io/endpoint?url=https://ansible-lockdown.github.io/github_linux_IaC/badges/Private-DEBIAN12-CIS/prs.json)
 ![Private Closed Issues](https://img.shields.io/endpoint?url=https://ansible-lockdown.github.io/github_linux_IaC/badges/Private-DEBIAN12-CIS/issues-closed.json)
 
@@ -79,6 +80,19 @@ rather a remediation tool to be used after an audit has been conducted.
 - To use a release version, point to the main branch and the release for the benchmark you wish to work with.
 - Some controls are disruptive and are only applied when `deb12cis_disruption_high: true` (default `false`), for example password aging on existing accounts, locking or changing the shell of accounts, pam-auth-update profile changes and moving users out of GID 0. The audit reports those controls as skipped while it is `false`.
 - Kernel parameters are set in the role's `/etc/sysctl.d/60-*.conf` files and applied to the running kernel on every run. Conflicting entries in other files under `/etc` are commented out; vendor files under `/usr/lib` are left unchanged.
+- The audit binary checksums are always verified. Set `audit_bin_verify_signature: true` to also verify the signed syver release checksums with `gpgv` before the binary is used.
+
+---
+
+## Upgrading from v1.1.0
+
+CIS v2.0.0 renumbers and restructures a large part of the benchmark, so review your overrides before upgrading. Full detail is in the [Changelog](./CHANGELOG.md).
+
+- 310 -> 333 controls: 73 added, 50 retired, 78 renumbered. Any `deb12cis_rule_*` toggle or `rule_*` tag you override may now point at a different control.
+- Section 3.3 network parameters are now one control per parameter: 3.3.1 IPv4 and 3.3.2 IPv6 (gated on `deb12cis_ipv6_required`).
+- Section 4 is UFW only. The nftables and iptables sections have been removed from the benchmark.
+- Section 6.1 is re-filed: journald 6.1.1.1.x, rsyslog 6.1.2.x, log files 6.1.3.1. The systemd-journal-remote controls have been removed. Only the subsection for the chosen `deb12cis_syslog_type` is applied.
+- The audit uses syver in place of goss. The audit file is now `syver.yml` and `run_audit.sh` needs syver 0.20.0 or later.
 
 ---
 
@@ -100,7 +114,7 @@ rather a remediation tool to be used after an audit has been conducted.
 - Debian 12 (bookworm)
 - ansible-core 2.16.1 or newer
 - Collections listed in [collections/requirements.yml](collections/requirements.yml): `community.general`, `ansible.posix`
-- If using the audit: access to download or add the goss binary and audit content to the system (other options are
+- If using the audit: access to download or add the syver binary and audit content to the system (other options are
   available for getting the content onto the host)
 - python3-apt
 
@@ -198,10 +212,13 @@ This can be turned on or off with the variables `setup_audit` and `run_audit` in
 is false by default, please refer to the wiki for more details. The role passes its variables to the audit, so only the
 controls that are enabled in the role are checked.
 
-The audit uses a small (16MB) go binary called [goss](https://github.com/krameff/goss) along with the relevant
-configurations to check, without the need for infrastructure or other tooling. It is a quick, lightweight check of both
+The audit uses a small go binary called [syver](https://github.com/krameff/syver), the continuation of
+[goss](https://github.com/krameff/goss), along with the relevant configurations to check, without the need for
+infrastructure or other tooling. It is a quick, lightweight check of both
 the configuration and the live/running settings, which aims to remove
 [false positives](https://www.mindpointgroup.com/blog/is-compliance-scanning-still-relevant/) in the process.
+
+Syver replaces goss as it is a signed fork that is regularly updated, and it reads the same goss audit content unchanged.
 
 Refer to [DEBIAN12-CIS-Audit](https://github.com/ansible-lockdown/DEBIAN12-CIS-Audit).
 
@@ -212,15 +229,15 @@ From a clean Debian 12 host, no GUI, role defaults. More tests are run than ther
 ```txt
 ok: [default] => {
     "msg": [
-        "The pre remediation audit results are: Count: 768, Failed: 327, Skipped: 21, Duration: 3.307s",
-        "The post remediation audit results are: Count: 768, Failed: 9, Skipped: 11, Duration: 3.214s",
+        "The pre remediation audit results are: Count: 922, Failed: 366, Skipped: 68, Duration: 5.166s",
+        "The post remediation audit results are: Count: 922, Failed: 6, Skipped: 59, Duration: 5.107s",
         "Full breakdown can be found in /opt",
         ""
     ]
 }
 
 PLAY RECAP *******************************************************************************************************************************************
-default                    : ok=522  changed=222  unreachable=0    failed=0    skipped=298  rescued=0    ignored=0
+default                    : ok=618  changed=241  unreachable=0    failed=0    skipped=276  rescued=0    ignored=0
 ```
 
 ---
@@ -276,7 +293,8 @@ molecule test -s default
 
 ## Known Issues
 
-- **AppArmor profiles and control 1.3.1.4** - enforcing every profile in `/etc/apparmor.d` can break applications that ship profiles in complain mode. Set `deb12cis_rule_1_3_1_4: false`, or `deb12cis_apparmor_disable: true`, where that conflicts with your workload.
+- **1.3.1.4 `kernel.apparmor_restrict_unprivileged_unconfined`** - the Debian 12 kernel does not provide this sysctl (it comes from an AppArmor kernel patch Debian 12 does not carry). The role reports a warning and the audit skips the control with that reason; a kernel that provides the sysctl is checked normally.
+- **AppArmor profiles and control 1.3.1.3** - enforcing every profile in `/etc/apparmor.d` can break applications that ship profiles in complain mode. Set `deb12cis_rule_1_3_1_3: false`, or `deb12cis_apparmor_disable: true`, where that conflicts with your workload.
 
 ---
 

@@ -1,107 +1,295 @@
 ---
 
-- name: "6.1.2.x | PATCH | Create journald config directory"
+- name: "6.1.2.1 | PATCH | Ensure rsyslog is installed"
   when:
-    - deb12cis_syslog_type == 'journald'
-    - deb12cis_rule_6_1_2_2 or
-      deb12cis_rule_6_1_2_3 or
-      deb12cis_rule_6_1_2_4
+    - deb12cis_rule_6_1_2_1
+    - "'rsyslog' not in ansible_facts['packages']"
   tags:
     - level1-server
     - level1-workstation
     - automated
     - patch
-    - journald
-    - syslog
-    - rule_6.1.2.2
-    - rule_6.1.2.3
-    - rule_6.1.2.4
+    - rule_6.1.2.1
     - NIST800-53R5_AU-2
-    - NIST800-53R5_AU-7
-    - NIST800-53R5_AU-12
-  ansible.builtin.file:
-    path: /etc/systemd/journald.conf.d
-    state: directory
-    mode: 'u+x,go-w'
-
-- name: "6.1.2.2 | PATCH | Ensure journald ForwardToSyslog is disabled"
-  when: deb12cis_rule_6_1_2_2
-  tags:
-    - level1-server
-    - level1-workstation
-    - automated
-    - patch
-    - journald
-    - syslog
-    - rule_6.1.2.2
-    - NIST800-53R5_AU-2
-    - NIST800-53R5_AU-7
-    - NIST800-53R5_AU-12
-  notify: Restart journald
-  block:
-    - name: "6.1.2.2 | PATCH | Ensure journald ForwardToSyslog is disabled | Add file"
-      ansible.builtin.template:
-        src: etc/systemd/journald.conf.d/forwardtosyslog.conf.j2
-        dest: /etc/systemd/journald.conf.d/forwardtosyslog.conf
-        owner: root
-        group: root
-        mode: 'u-x,g-wx,o-rwx'
-
-    - name: "6.1.2.2 | PATCH | Ensure journald ForwardToSyslog is disabled | comment out current entries"
-      ansible.builtin.replace:
-        path: /etc/systemd/journald.conf
-        regexp: ^(\s*ForwardToSyslog)
-        replace: '#\1'
-
-- name: "6.1.2.3 | PATCH | Ensure journald Compress is configured"
-  when: deb12cis_rule_6_1_2_3
-  tags:
-    - level1-server
-    - level1-workstation
-    - automated
-    - patch
-    - journald
-    - rule_6.1.2.3
-    - NIST800-53R5_AU-4
-  notify: Restart journald
-  block:
-    - name: "6.1.2.3 | PATCH | Ensure journald Compress is configured | Add file"
-      ansible.builtin.template:
-        src: etc/systemd/journald.conf.d/storage.conf.j2  # Added to the same file as 6.1.2.4
-        dest: /etc/systemd/journald.conf.d/storage.conf
-        owner: root
-        group: root
-        mode: 'u-x,g-wx,o-rwx'
-
-    - name: "6.1.2.3 | PATCH | Ensure journald Compress is configured | comment out current entries"
-      ansible.builtin.replace:
-        path: /etc/systemd/journald.conf
-        regexp: (?i)^(\s*compress=)
-        replace: '#\1'
-
-- name: "6.1.2.4 | PATCH | Ensure journald Storage is configured"
-  when: deb12cis_rule_6_1_2_4
-  tags:
-    - level1-server
-    - level1-workstation
-    - automated
-    - patch
-    - journald
-    - rule_6.1.2.4
     - NIST800-53R5_AU-3
     - NIST800-53R5_AU-12
-  notify: Restart journald
+    - rsyslog
+    - apt
+  ansible.builtin.package:
+    name: rsyslog
+    state: present
+
+- name: "6.1.2.2 | PATCH | Ensure rsyslog service is enabled and active"
+  when:
+    - deb12cis_rule_6_1_2_2
+    - not ansible_check_mode or 'rsyslog' in ansible_facts['packages']
+  tags:
+    - level1-server
+    - level1-workstation
+    - automated
+    - patch
+    - rule_6.1.2.2
+    - NIST800-53R5_AU-2
+    - NIST800-53R5_AU-7
+    - NIST800-53R5_AU-12
+    - rsyslog
+  ansible.builtin.systemd:
+    name: rsyslog
+    state: started
+    enabled: true
+    masked: false
+
+- name: "6.1.2.3 | PATCH | Ensure rsyslog log file creation mode is configured"
+  when:
+    - deb12cis_rule_6_1_2_3
+    - not ansible_check_mode or 'rsyslog' in ansible_facts['packages']
+  tags:
+    - level1-server
+    - level1-workstation
+    - automated
+    - patch
+    - rule_6.1.2.3
+    - NIST800-53R5_AC-3
+    - NIST800-53R5_AC-6
+    - NIST800-53R5_MP-2
+    - rsyslog
+  ansible.builtin.lineinfile:
+    path: /etc/rsyslog.conf
+    regexp: '^\$FileCreateMode|^#\$FileCreateMode'
+    line: '$FileCreateMode 0640'
+  notify: Restart rsyslog
+
+- name: "6.1.2.4 | PATCH | Ensure rsyslog logging is configured"
+  when:
+    - deb12cis_rule_6_1_2_4
+    - not ansible_check_mode or 'rsyslog' in ansible_facts['packages']
+  tags:
+    - level1-server
+    - level1-workstation
+    - manual
+    - patch
+    - rule_6.1.2.4
+    - NIST800-53R5_AU-2
+    - NIST800-53R5_AU-7
+    - NIST800-53R5_AU-12
+    - rsyslog
+  vars:
+    warn_control_id: '6.1.2.4'
   block:
-    - name: "6.1.2.4 | PATCH | Ensure journald Storage is configured | Add file"
+    - name: "6.1.2.4 | AUDIT | Ensure rsyslog logging is configured | Find configuration file"
+      ansible.builtin.shell: |
+        set -o pipefail
+        grep -r "*.emerg" /etc/* | cut -f1 -d":"
+      args:
+        executable: "{{ deb12cis_shell_executable }}"
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      register: discovered_rsyslog_config_path
+
+    - name: "6.1.2.4 | AUDIT | Ensure rsyslog logging is configured | Gather rsyslog current config"
+      ansible.builtin.command: "cat {{ discovered_rsyslog_config_path.stdout }}"
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      register: discovered_rsyslog_config
+
+    - name: "6.1.2.4 | AUDIT | Ensure rsyslog logging is configured | Message out config"
+      when: not deb12cis_rsyslog_ansiblemanaged
+      ansible.builtin.debug:
+        msg:
+          - "Warning!! Below is the current logging configurations for rsyslog, please review"
+          - "{{ discovered_rsyslog_config.stdout_lines }}"
+
+    - name: "6.1.2.4 | PATCH | Ensure rsyslog logging is configured | Set warning count"
+      when: not deb12cis_rsyslog_ansiblemanaged
+      ansible.builtin.import_tasks:
+        file: warning_facts.yml
+
+    - name: "6.1.2.4 | PATCH | Ensure rsyslog logging is configured | Automated rsyslog configuration"
+      when: deb12cis_rsyslog_ansiblemanaged
+      ansible.builtin.lineinfile:
+        path: "{{ discovered_rsyslog_config_path.stdout }}"
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+        insertafter: "{{ item.insertafter }}"
+      with_items:
+        - { regexp: '^\*.emerg', line: '*.emerg                         :omusrmsg:*', insertafter: '^# Emergencies are sent to everybody logged in' }
+        - { regexp: '^auth,authpriv.\*', line: 'auth,authpriv.*                  /var/log/secure', insertafter: '^# First some standard log files.  Log by facility' }
+        - { regexp: '^mail.\*|^#mail.\*', line: 'mail.*                          -/var/log/mail', insertafter: '^# First some standard log files' }
+        - { regexp: '^cron.\*|^#cron.\*', line: 'cron.*                          /var/log/cron', insertafter: '^# First some standard log files' }
+        - { regexp: '^mail.info|^#mail.info', line: 'mail.info                      -/var/log/mail.info', insertafter: '^# Logging for the mail system' }
+        - { regexp: '^mail.warn|^#mail.warn', line: 'mail.warning                   -/var/log/mail.warn', insertafter: '^# Logging for the mail system.' }
+        - { regexp: '^mail.err|^#mail.err', line: 'mail.err                        /var/log/mail.err', insertafter: '^# Logging for the mail system.' }
+        - { regexp: '^\*.=warning;\*.=err|^#\*.=warning;\*.=err', line: '*.=warning;*.=err               -/var/log/warn', insertafter: '^# First some standard log files' }
+        - { regexp: '^\*.crit|^#\*.crit', line: '*.crit                           /var/log/warn', insertafter: '^# First some standard log files' }
+        - { regexp: '^\*.\*;mail.none;news.none|^#\*.\*;mail.none;news.none', line: '*.*;mail.none;news.none         -/var/log/messages', insertafter: '^# First some standard log files' }
+        - { regexp: '^local0,local1.\*|^#local0,local1.\*', line: 'local0,local1.*                 -/var/log/localmessages', insertafter: '^# First some standard log files' }
+        - { regexp: '^local2,local3.\*|^#local2,local3.\*', line: 'local2,local3.*                 -/var/log/localmessages', insertafter: '^# First some standard log files' }
+        - { regexp: '^local4,local5.\*|^#local4,local5.\*', line: 'local4,local5.*                 -/var/log/localmessages', insertafter: '^# First some standard log files' }
+        - { regexp: '^local6,local7.\*|^#local6,local7.\*', line: 'local6,local7.*                 -/var/log/localmessages', insertafter: '^# First some standard log files' }
+      loop_control:
+        label: "{{ item.line }}"
+      notify: Restart rsyslog
+
+- name: "6.1.2.5 | PATCH | Ensure rsyslog is configured to send logs to a remote log host"
+  when:
+    - deb12cis_rule_6_1_2_5
+    - deb12cis_remote_log_server
+    - not deb12cis_system_is_log_server
+    - not ansible_check_mode or 'rsyslog' in ansible_facts['packages']
+  tags:
+    - level1-server
+    - level1-workstation
+    - manual
+    - patch
+    - rule_6.1.2.5
+    - NIST800-53R5_AU-6
+    - rsyslog
+  ansible.builtin.blockinfile:
+    path: /etc/rsyslog.conf
+    block: |
+      *.* action(type="omfwd" target="{{ deb12cis_remote_log_host }}" port="{{ deb12cis_remote_log_port }}" protocol="{{ deb12cis_remote_log_protocol }}" action.resumeRetryCount="{{ deb12cis_remote_log_retrycount }}" queue.type="LinkedList" queue.size="{{ deb12cis_remote_log_queuesize }}")
+    insertafter: EOF
+  notify: Restart rsyslog
+
+- name: "6.1.2.6 | PATCH | Ensure rsyslog is not configured to receive logs from a remote client"
+  when:
+    - deb12cis_rule_6_1_2_6
+    - not ansible_check_mode or 'rsyslog' in ansible_facts['packages']
+  tags:
+    - level1-server
+    - level1-workstation
+    - automated
+    - patch
+    - rule_6.1.2.6
+    - NIST800-53R5_AU-2
+    - NIST800-53R5_AU-7
+    - NIST800-53R5_AU-12
+    - NIST800-53R5_CM-6
+    - rsyslog
+  block:
+    - name: "6.1.2.6 | AUDIT | Ensure rsyslog is not configured to receive logs from a remote client | Find drop-ins accepting remote logs"
+      when: not deb12cis_system_is_log_server
+      ansible.builtin.find:
+        paths: /etc/rsyslog.d
+        patterns: '*.conf'
+        contains: '(?i)\s*(module\(\s*load\s*=\s*"?imtcp\b[^)\n]*\)|input\(\s*type\s*=\s*"?imtcp\b[^)\n]*\)|\$ModLoad\s+imtcp\b|\$(InputTCPServerRun|InputRELPServerRun|UDPServerRun)\b)'
+      register: discovered_rsyslog_receive_files
+
+    - name: "6.1.2.6 | PATCH | Ensure rsyslog is not configured to receive logs from a remote client | When not a log host"
+      when: not deb12cis_system_is_log_server
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        regexp: '(?i)^([ \t]*(module\(\s*load\s*=\s*"?imtcp\b[^)\n]*\)|input\(\s*type\s*=\s*"?imtcp\b[^)\n]*\)|\$ModLoad\s+imtcp\b|\$(InputTCPServerRun|InputRELPServerRun|UDPServerRun)\b))'
+        replace: '#\1'
+      loop: "{{ ['/etc/rsyslog.conf'] + (discovered_rsyslog_receive_files.files | map(attribute='path') | list) }}"
+      notify: Restart rsyslog
+
+    - name: "6.1.2.6 | PATCH | Ensure rsyslog is not configured to receive logs from a remote client | When a log server"
+      when: deb12cis_system_is_log_server
+      ansible.builtin.lineinfile:
+        path: /etc/rsyslog.conf
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+      loop:
+        - { regexp: '^\s*#?\s*(module\(\s*load\s*=\s*"?imtcp\b|\$ModLoad\s+imtcp\b)', line: 'module(load="imtcp")' }
+        - { regexp: '^\s*#?\s*(input\(\s*type\s*=\s*"?imtcp\b|\$InputTCPServerRun\b)', line: 'input(type="imtcp" port="514")' }
+      notify: Restart rsyslog
+
+- name: "6.1.2.7 | PATCH | Ensure logrotate is configured"
+  when:
+    - deb12cis_rule_6_1_2_7
+    - deb12cis_system_is_log_server
+    - not ansible_check_mode or 'rsyslog' in ansible_facts['packages']
+  tags:
+    - level1-server
+    - level1-workstation
+    - manual
+    - patch
+    - logrotate
+    - rule_6.1.2.7
+    - NIST800-53R5_AU-8
+  block:
+    - name: "6.1.2.7 | PATCH | Ensure logrotate is configured | installed"
+      ansible.builtin.package:
+        name: logrotate
+        state: present
+        lock_timeout: "{{ deb12cis_apt_lock_timeout }}"
+
+    - name: "6.1.2.7 | PATCH | Ensure logrotate is configured | scheduled"
+      ansible.builtin.systemd:
+        name: logrotate.timer
+        state: started
+        enabled: true
+
+    - name: "6.1.2.7 | PATCH | Ensure logrotate is configured | set rsyslog conf"
       ansible.builtin.template:
-        src: etc/systemd/journald.conf.d/storage.conf.j2
-        dest: /etc/systemd/journald.conf.d/storage.conf
+        src: etc/logrotate.d/rsyslog_log.j2
+        dest: /etc/logrotate.d/rsyslog_log
         owner: root
         group: root
         mode: 'u-x,g-wx,o-rwx'
 
-    - name: "6.1.2.4 | PATCH | Ensure journald Storage is configured | comment out current entries"
-      ansible.builtin.replace:
-        path: /etc/systemd/journald.conf
-        regexp: (?i)^(\s*storage=)
-        replace: '#\1'
+- name: "6.1.2.8 | PATCH | Ensure rsyslog-gnutls is installed"
+  when:
+    - deb12cis_rule_6_1_2_8
+    - "'rsyslog-gnutls' not in ansible_facts['packages']"
+  tags:
+    - level2-server
+    - level2-workstation
+    - automated
+    - patch
+    - rule_6.1.2.8
+    - NIST800-53R5_AU-2
+    - NIST800-53R5_AU-3
+    - NIST800-53R5_AU-12
+    - rsyslog
+    - apt
+  ansible.builtin.package:
+    name: rsyslog-gnutls
+    state: present
+
+- name: "6.1.2.9 | PATCH | Ensure rsyslog forwarding uses gtls"
+  when:
+    - deb12cis_rule_6_1_2_9
+    - deb12cis_remote_log_server
+    - not deb12cis_system_is_log_server
+  tags:
+    - level2-server
+    - level2-workstation
+    - automated
+    - patch
+    - rule_6.1.2.9
+    - NIST800-53R5_AU-6
+    - rsyslog
+  notify: Restart rsyslog
+  ansible.builtin.blockinfile:
+    path: /etc/rsyslog.d/40-forward.conf
+    create: true
+    owner: root
+    group: root
+    mode: 'u-x,g-wx,o-rwx'
+    block: |
+      action(type="omfwd" protocol="tcp" target="{{ deb12cis_remote_log_host }}" port="6514" StreamDriver="gtls" StreamDriverMode="1" StreamDriverAuthMode="x509/name")
+
+- name: "6.1.2.10 | PATCH | Ensure rsyslog CA certificates are configured"
+  when: deb12cis_rule_6_1_2_10
+  tags:
+    - level2-server
+    - level2-workstation
+    - manual
+    - patch
+    - rule_6.1.2.10
+    - NIST800-53R5_AU-6
+    - rsyslog
+  notify: Restart rsyslog
+  ansible.builtin.lineinfile:
+    path: /etc/rsyslog.d/40-forward.conf
+    regexp: '^global\(DefaultNetstreamDriverCAFile'
+    line: 'global(DefaultNetstreamDriverCAFile="{{ deb12cis_rsyslog_ca_certificate }}")'
+    insertbefore: BOF
+    create: true
+    owner: root
+    group: root
+    mode: 'u-x,g-wx,o-rwx'
